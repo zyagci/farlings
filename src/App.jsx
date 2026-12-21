@@ -1,0 +1,1243 @@
+
+import { useState, useEffect } from 'react'
+import './App.css'
+
+const initialFriends = [
+  {
+    id: 1,
+    name: 'You',
+    city: 'Istanbul',
+    country: 'Türkiye',
+    timezone: 'Europe/Istanbul',
+    color: '#B98568',
+    isYou: true,
+    notes: '',
+  },
+  {
+    id: 2,
+    name: 'Alex',
+    city: 'New York',
+    country: 'USA',
+    timezone: 'America/New_York',
+    color: '#D98560',
+    notes: '',
+  },
+  {
+    id: 3,
+    name: 'Maya',
+    city: 'London',
+    country: 'UK',
+    timezone: 'Europe/London',
+    color: '#82977C',
+    notes: '',
+  },
+]
+
+const friendColors = [
+  '#D98560',
+  '#B98568',
+  '#82977C',
+  '#7895B2',
+  '#A28AB5',
+  '#C78391',
+  '#78A99A',
+  '#B49A67',
+]
+
+const emptyForm = {
+  name: '',
+  city: '',
+  country: '',
+  timezone: '',
+  color: '#D98560',
+}
+
+const emptyGroupForm = {
+  name: '',
+  description: '',
+  memberIds: [],
+}
+
+function getOffsetMinutes(timezone, date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    timeZoneName: 'longOffset',
+  }).formatToParts(date)
+
+  const offset = parts.find(
+    part => part.type === 'timeZoneName'
+  )?.value
+
+  if (!offset || offset === 'GMT') return 0
+
+  const match = offset.match(/GMT([+-])(\d{2}):(\d{2})/)
+  if (!match) return 0
+
+  const minutes = Number(match[2]) * 60 + Number(match[3])
+  return match[1] === '+' ? minutes : -minutes
+}
+
+function App() {
+  const [currentTime, setCurrentTime] = useState(new Date())
+
+  const [friends, setFriends] = useState(() => {
+    try {
+      const saved = localStorage.getItem('clockthatgang-friends')
+      return saved ? JSON.parse(saved) : initialFriends
+    } catch {
+      return initialFriends
+    }
+  })
+
+  const [groups, setGroups] = useState(() => {
+    try {
+      return JSON.parse(
+        localStorage.getItem('clockthatgang-groups')
+      ) || []
+    } catch {
+      return []
+    }
+  })
+
+  const [dateForm, setDateForm] = useState({
+    title: '',
+    date: '',
+    recurring: true,
+  })
+
+  const [activePage, setActivePage] = useState('home')
+  const [selectedFriendId, setSelectedFriendId] = useState(null)
+  const [selectedGroupId, setSelectedGroupId] = useState(null)
+
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [editingFriend, setEditingFriend] = useState(null)
+  const [form, setForm] = useState(emptyForm)
+  const [formError, setFormError] = useState('')
+
+  const [isGroupModalOpen, setIsGroupModalOpen] = useState(false)
+  const [editingGroup, setEditingGroup] = useState(null)
+  const [groupForm, setGroupForm] = useState(emptyGroupForm)
+
+  const selectedFriend = friends.find(
+    friend => friend.id === selectedFriendId
+  )
+
+  const selectedGroup = groups.find(
+    group => group.id === selectedGroupId
+  )
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(new Date())
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    localStorage.setItem(
+      'clockthatgang-friends',
+      JSON.stringify(friends)
+    )
+  }, [friends])
+
+  useEffect(() => {
+    localStorage.setItem(
+      'clockthatgang-groups',
+      JSON.stringify(groups)
+    )
+  }, [groups])
+
+  function getLocalTime(timezone) {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: timezone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(currentTime)
+  }
+
+  function getLocalDate(timezone) {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    }).format(currentTime)
+  }
+
+  function getTimeDifference(timezone) {
+    const friendOffset = getOffsetMinutes(timezone, currentTime)
+    const yourOffset = getOffsetMinutes('Europe/Istanbul', currentTime)
+    const difference = friendOffset - yourOffset
+
+    if (difference === 0) return 'Same time as you'
+
+    const hours = Math.floor(Math.abs(difference) / 60)
+    const minutes = Math.abs(difference) % 60
+    const direction = difference > 0 ? 'ahead' : 'behind'
+
+    let amount = ''
+
+    if (hours > 0) amount += `${hours}h`
+    if (minutes > 0) amount += `${hours > 0 ? ' ' : ''}${minutes}m`
+
+    return `${amount} ${direction}`
+  }
+
+  function getUpcomingDates() {
+    const today = new Date(
+      currentTime.getFullYear(),
+      currentTime.getMonth(),
+      currentTime.getDate()
+    )
+
+    const getDayNumber = date =>
+      Date.UTC(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate()
+      ) / 86400000
+
+    return friends
+      .flatMap(friend =>
+        (friend.dates || []).map(date => {
+          const [year, month, day] = date.date.split('-').map(Number)
+
+          let nextDate
+
+          if (date.recurring) {
+            nextDate = new Date(
+              currentTime.getFullYear(),
+              month - 1,
+              day
+            )
+
+            if (getDayNumber(nextDate) < getDayNumber(today)) {
+              nextDate = new Date(
+                currentTime.getFullYear() + 1,
+                month - 1,
+                day
+              )
+            }
+          } else {
+            nextDate = new Date(year, month - 1, day)
+
+            if (getDayNumber(nextDate) < getDayNumber(today)) {
+              return null
+            }
+          }
+
+          return {
+            ...date,
+            friendName: friend.name,
+            friendColor: friend.color,
+            nextDate,
+            daysUntil: getDayNumber(nextDate) - getDayNumber(today),
+          }
+        })
+      )
+      .filter(Boolean)
+      .sort((a, b) => a.daysUntil - b.daysUntil)
+  }
+
+  function openAddModal() {
+    setEditingFriend(null)
+    setForm(emptyForm)
+    setFormError('')
+    setIsModalOpen(true)
+  }
+
+  function openEditModal(friend) {
+    setEditingFriend(friend)
+    setForm({
+      name: friend.name,
+      city: friend.city,
+      country: friend.country,
+      timezone: friend.timezone,
+      color: friend.color,
+    })
+    setFormError('')
+    setIsModalOpen(true)
+  }
+
+  function closeModal() {
+    setIsModalOpen(false)
+    setEditingFriend(null)
+    setForm(emptyForm)
+    setFormError('')
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault()
+    setFormError('')
+
+    const cleanedForm = {
+      name: form.name.trim(),
+      city: form.city.trim(),
+      country: form.country.trim(),
+      timezone: form.timezone.trim(),
+      color: form.color,
+    }
+
+    if (
+      !cleanedForm.name ||
+      !cleanedForm.city ||
+      !cleanedForm.country ||
+      !cleanedForm.timezone
+    ) {
+      setFormError('Please fill in all the fields.')
+      return
+    }
+
+    try {
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: cleanedForm.timezone,
+      }).format(new Date())
+    } catch {
+      setFormError('That timezone was not recognised.')
+      return
+    }
+
+    if (editingFriend) {
+      setFriends(current =>
+        current.map(friend =>
+          friend.id === editingFriend.id
+            ? { ...friend, ...cleanedForm }
+            : friend
+        )
+      )
+    } else {
+      setFriends(current => [
+        ...current,
+        {
+          id: Date.now(),
+          ...cleanedForm,
+          notes: '',
+        },
+      ])
+    }
+
+    closeModal()
+  }
+
+  function removeFriend(friend) {
+    const confirmed = window.confirm(
+      `Are you sure you want to remove ${friend.name}?`
+    )
+
+    if (!confirmed) return
+
+    setFriends(current =>
+      current.filter(item => item.id !== friend.id)
+    )
+
+    setGroups(current =>
+      current.map(group => ({
+        ...group,
+        memberIds: group.memberIds.filter(
+          id => id !== friend.id
+        ),
+      }))
+    )
+
+    setSelectedFriendId(null)
+  }
+
+  function updateFriend(friendId, updates) {
+    setFriends(current =>
+      current.map(friend =>
+        friend.id === friendId
+          ? { ...friend, ...updates }
+          : friend
+      )
+    )
+  }
+
+  function addFriendDate(friendId) {
+    if (!dateForm.title.trim() || !dateForm.date) return
+
+    const newDate = {
+      id: Date.now(),
+      title: dateForm.title.trim(),
+      date: dateForm.date,
+      recurring: dateForm.recurring,
+    }
+
+    updateFriend(friendId, {
+      dates: [...(selectedFriend.dates || []), newDate],
+    })
+
+    setDateForm({
+      title: '',
+      date: '',
+      recurring: true,
+    })
+  }
+
+  function removeFriendDate(friendId, dateId) {
+    updateFriend(friendId, {
+      dates: (selectedFriend.dates || []).filter(
+        date => date.id !== dateId
+      ),
+    })
+  }
+
+  // GROUP FUNCTIONS
+
+  function openCreateGroup() {
+    setEditingGroup(null)
+    setGroupForm(emptyGroupForm)
+    setIsGroupModalOpen(true)
+  }
+
+  function openEditGroup(group) {
+    setEditingGroup(group)
+    setGroupForm({
+      name: group.name,
+      description: group.description || '',
+      memberIds: group.memberIds || [],
+    })
+    setIsGroupModalOpen(true)
+  }
+
+  function closeGroupModal() {
+    setIsGroupModalOpen(false)
+    setEditingGroup(null)
+    setGroupForm(emptyGroupForm)
+  }
+
+  function toggleGroupMember(friendId) {
+    setGroupForm(current => ({
+      ...current,
+      memberIds: current.memberIds.includes(friendId)
+        ? current.memberIds.filter(id => id !== friendId)
+        : [...current.memberIds, friendId],
+    }))
+  }
+
+  function saveGroup(event) {
+    event.preventDefault()
+
+    const name = groupForm.name.trim()
+
+    if (!name) return
+
+    if (editingGroup) {
+      setGroups(current =>
+        current.map(group =>
+          group.id === editingGroup.id
+            ? {
+                ...group,
+                name,
+                description: groupForm.description.trim(),
+                memberIds: groupForm.memberIds,
+              }
+            : group
+        )
+      )
+    } else {
+      const newGroup = {
+        id: Date.now(),
+        name,
+        description: groupForm.description.trim(),
+        memberIds: groupForm.memberIds,
+      }
+
+      setGroups(current => [...current, newGroup])
+    }
+
+    closeGroupModal()
+  }
+
+  function deleteGroup(group) {
+    const confirmed = window.confirm(
+      `Delete the group "${group.name}"?`
+    )
+
+    if (!confirmed) return
+
+    setGroups(current =>
+      current.filter(item => item.id !== group.id)
+    )
+
+    setSelectedGroupId(null)
+  }
+
+  function openHome() {
+    setActivePage('home')
+    setSelectedFriendId(null)
+    setSelectedGroupId(null)
+  }
+
+  function openGroups() {
+    setActivePage('groups')
+    setSelectedFriendId(null)
+    setSelectedGroupId(null)
+  }
+
+  const timezones = typeof Intl.supportedValuesOf === 'function'
+    ? Intl.supportedValuesOf('timeZone')
+    : [
+        'Europe/Istanbul',
+        'Europe/London',
+        'America/New_York',
+        'America/Los_Angeles',
+        'Asia/Tokyo',
+      ]
+
+  const groupMembers = selectedGroup
+    ? friends.filter(friend =>
+        selectedGroup.memberIds.includes(friend.id)
+      )
+    : []
+
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="logo">
+          <span className="logo-mark">c.</span>
+          <h2>clockthatgang</h2>
+        </div>
+
+        <nav className="navigation">
+          <a
+            href="#"
+            className={`nav-item ${activePage === 'home' ? 'active' : ''}`}
+            onClick={event => {
+              event.preventDefault()
+              openHome()
+            }}
+          >
+            Home
+          </a>
+
+          <a
+            href="#"
+            className="nav-item"
+            onClick={event => {
+              event.preventDefault()
+              openHome()
+            }}
+          >
+            Friends
+          </a>
+
+          <a href="#" className="nav-item">Dates & Countdowns</a>
+
+          <a
+            href="#"
+            className={`nav-item ${activePage === 'groups' ? 'active' : ''}`}
+            onClick={event => {
+              event.preventDefault()
+              openGroups()
+            }}
+          >
+            Groups
+          </a>
+        </nav>
+
+        <div className="sidebar-bottom">
+          <a href="#" className="nav-item">Settings</a>
+          <p>Good friends. Different time zones.</p>
+        </div>
+      </aside>
+
+      <main className="main-content">
+        <header className="topbar">
+          <span>
+            {new Intl.DateTimeFormat('en-US', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            }).format(currentTime)}
+          </span>
+          <div className="profile">Z</div>
+        </header>
+
+        {activePage === 'groups' ? (
+          selectedGroup ? (
+            <section className="groups-page">
+              <button
+                className="back-button"
+                onClick={() => setSelectedGroupId(null)}
+              >
+                ← Back to groups
+              </button>
+
+              <div className="groups-page-heading">
+                <div>
+                  <p className="welcome-note">YOUR PEOPLE, TOGETHER</p>
+                  <h1>{selectedGroup.name}</h1>
+                  <p className="welcome-description">
+                    {selectedGroup.description || 'Your little corner of the world.'}
+                  </p>
+                </div>
+
+                <div className="group-heading-actions">
+                  <button
+                    className="profile-edit-button"
+                    onClick={() => openEditGroup(selectedGroup)}
+                  >
+                    Edit group
+                  </button>
+
+                  <button
+                    className="profile-remove-button"
+                    onClick={() => deleteGroup(selectedGroup)}
+                  >
+                    Delete group
+                  </button>
+                </div>
+              </div>
+
+              <div className="group-members-heading">
+                <div>
+                  <h2>Members</h2>
+                  <p className="section-subtitle">
+                    {groupMembers.length} {groupMembers.length === 1 ? 'person' : 'people'} in this group.
+                  </p>
+                </div>
+
+                <button
+                  className="add-button"
+                  onClick={() => openEditGroup(selectedGroup)}
+                >
+                  + Manage members
+                </button>
+              </div>
+
+              {groupMembers.length === 0 ? (
+                <div className="groups-empty">
+                  <p>No members yet.</p>
+                  <span>Add some friends to bring this group together.</span>
+                </div>
+              ) : (
+                <div className="friend-grid">
+                  {groupMembers.map(friend => (
+                    <article
+                      className="friend-card"
+                      key={friend.id}
+                      style={{ '--friend-color': friend.color }}
+                      onClick={() => {
+                        setActivePage('home')
+                        setSelectedFriendId(friend.id)
+                      }}
+                      role="button"
+                      tabIndex={0}
+                    >
+                      <div className="friend-card-top">
+                        <div>
+                          <h3>{friend.name}</h3>
+                          <p>{friend.city}, {friend.country}</p>
+                        </div>
+                        <span className="friend-color-dot" />
+                      </div>
+
+                      <div className="friend-card-clock">
+                        {getLocalTime(friend.timezone)}
+                      </div>
+
+                      <div className="friend-card-bottom">
+                        <span>{getTimeDifference(friend.timezone)}</span>
+                        <span>{getLocalDate(friend.timezone)}</span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : (
+            <section className="groups-page">
+              <div className="groups-page-heading">
+                <div>
+                  <p className="welcome-note">YOUR PEOPLE, TOGETHER</p>
+                  <h1>Your groups.</h1>
+                  <p className="welcome-description">
+                    Keep different circles of your life in one place.
+                  </p>
+                </div>
+
+                <button
+                  className="add-button"
+                  onClick={openCreateGroup}
+                >
+                  + Create a group
+                </button>
+              </div>
+
+              {groups.length === 0 ? (
+                <div className="groups-empty">
+                  <h2>No groups yet.</h2>
+                  <p>
+                    Create your first group to bring your favourite people together.
+                  </p>
+                  <button
+                    className="add-button"
+                    onClick={openCreateGroup}
+                  >
+                    + Create your first group
+                  </button>
+                </div>
+              ) : (
+                <div className="groups-list">
+                  {groups.map(group => {
+                    const memberCount = friends.filter(friend =>
+                      group.memberIds.includes(friend.id)
+                    ).length
+
+                    return (
+                      <div
+                        className="group-list-item"
+                        key={group.id}
+                        onClick={() => setSelectedGroupId(group.id)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter') {
+                            setSelectedGroupId(group.id)
+                          }
+                        }}
+                      >
+                        <div className="group-list-main">
+                          <h2>{group.name}</h2>
+                          <p>
+                            {group.description || 'A group of your favourite people.'}
+                          </p>
+                        </div>
+
+                        <span className="group-member-count">
+                          {memberCount} {memberCount === 1 ? 'member' : 'members'}
+                        </span>
+
+                        <span className="group-arrow">→</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
+          )
+        ) : selectedFriend ? (
+          <section className="friend-profile">
+            <button
+              className="back-button"
+              onClick={() => setSelectedFriendId(null)}
+            >
+              ← Back to your people
+            </button>
+
+            <div
+              className="profile-heading"
+              style={{ '--friend-color': selectedFriend.color }}
+            >
+              <div className="profile-identity">
+                <span className="profile-location">
+                  {selectedFriend.city}, {selectedFriend.country}
+                </span>
+
+                <h1>{selectedFriend.name}</h1>
+
+                <p>
+                  {selectedFriend.timezone.replaceAll('_', ' ')}
+                </p>
+              </div>
+
+              <div className="profile-clock">
+                {getLocalTime(selectedFriend.timezone)}
+              </div>
+
+              <div className="profile-time-info">
+                <span>{getTimeDifference(selectedFriend.timezone)}</span>
+                <span>{getLocalDate(selectedFriend.timezone)}</span>
+              </div>
+            </div>
+
+            <div className="profile-actions">
+              <button
+                className="profile-edit-button"
+                onClick={() => openEditModal(selectedFriend)}
+              >
+                Edit details
+              </button>
+
+              {!selectedFriend.isYou && (
+                <button
+                  className="profile-remove-button"
+                  onClick={() => removeFriend(selectedFriend)}
+                >
+                  Remove friend
+                </button>
+              )}
+            </div>
+
+            <div className="profile-content">
+              <section className="profile-section">
+                <h2>Private notes</h2>
+                <p>Little things you want to remember about them.</p>
+
+                <textarea
+                  className="private-notes"
+                  value={selectedFriend.notes || ''}
+                  onChange={event =>
+                    updateFriend(selectedFriend.id, {
+                      notes: event.target.value,
+                    })
+                  }
+                  placeholder="Write something you want to remember..."
+                />
+              </section>
+
+              <section className="profile-section">
+                <h2>Important dates</h2>
+                <p>Birthdays, milestones, and little moments to remember.</p>
+
+                <form
+                  className="date-form"
+                  onSubmit={event => {
+                    event.preventDefault()
+                    addFriendDate(selectedFriend.id)
+                  }}
+                >
+                  <input
+                    type="text"
+                    placeholder="e.g. Birthday"
+                    value={dateForm.title}
+                    onChange={event =>
+                      setDateForm({ ...dateForm, title: event.target.value })
+                    }
+                  />
+
+                  <input
+                    type="date"
+                    value={dateForm.date}
+                    onChange={event =>
+                      setDateForm({ ...dateForm, date: event.target.value })
+                    }
+                  />
+
+                  <label className="recurring-option">
+                    <input
+                      type="checkbox"
+                      checked={dateForm.recurring}
+                      onChange={event =>
+                        setDateForm({
+                          ...dateForm,
+                          recurring: event.target.checked,
+                        })
+                      }
+                    />
+                    Repeats every year
+                  </label>
+
+                  <button type="submit" className="save-button">
+                    + Add date
+                  </button>
+                </form>
+
+                <div className="friend-dates-list">
+                  {(selectedFriend.dates || []).length === 0 ? (
+                    <p className="empty-dates">
+                      No important dates added yet.
+                    </p>
+                  ) : (
+                    selectedFriend.dates.map(date => (
+                      <div className="friend-date-item" key={date.id}>
+                        <div>
+                          <strong>{date.title}</strong>
+                          <p>
+                            {new Date(`${date.date}T12:00:00`).toLocaleDateString(
+                              'en-US',
+                              { day: 'numeric', month: 'long', year: 'numeric' }
+                            )}
+                            {date.recurring && ' · Every year'}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            removeFriendDate(selectedFriend.id, date.id)
+                          }
+                          aria-label={`Remove ${date.title}`}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </section>
+            </div>
+          </section>
+        ) : (
+          <>
+            <section className="welcome">
+              <div>
+                <p className="welcome-note">YOUR WORLD, AT A GLANCE</p>
+                <h1>Hey, Zeynep.</h1>
+                <p className="welcome-description">
+                  Here's where everyone is right now.
+                </p>
+              </div>
+            </section>
+
+            <section className="people-section">
+              <div className="section-heading">
+                <div>
+                  <h2>Your people</h2>
+                  <p className="section-subtitle">
+                    All your favourite time zones in one place.
+                  </p>
+                </div>
+
+                <button className="add-button" onClick={openAddModal}>
+                  + Add a friend
+                </button>
+              </div>
+
+              <div className="friend-grid">
+                {friends.map(friend => (
+                  <article
+                    className="friend-card"
+                    key={friend.id}
+                    style={{ '--friend-color': friend.color }}
+                    onClick={() => setSelectedFriendId(friend.id)}
+                    onKeyDown={event => {
+                      if (
+                        event.key === 'Enter' ||
+                        event.key === ' '
+                      ) {
+                        event.preventDefault()
+                        setSelectedFriendId(friend.id)
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Open ${friend.name}'s profile`}
+                  >
+                    <div className="friend-card-top">
+                      <div>
+                        <h3>{friend.name}</h3>
+                        <p>{friend.city}, {friend.country}</p>
+                      </div>
+                      <span className="friend-color-dot" />
+                    </div>
+
+                    <div className="friend-card-clock">
+                      {getLocalTime(friend.timezone)}
+                    </div>
+
+                    <div className="friend-card-bottom">
+                      <span>{getTimeDifference(friend.timezone)}</span>
+                      <span>{getLocalDate(friend.timezone)}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+
+            <section className="upcoming-section">
+              <div className="section-heading">
+                <div>
+                  <h2>Coming up</h2>
+                  <p className="section-subtitle">
+                    Little moments worth remembering.
+                  </p>
+                </div>
+                <a href="#" className="see-all">See all dates →</a>
+              </div>
+
+              <div className="upcoming-list">
+                {getUpcomingDates().length === 0 ? (
+                  <div className="upcoming-empty">
+                    Nothing coming up just yet.
+                  </div>
+                ) : (
+                  getUpcomingDates().map(date => (
+                    <div
+                      className="upcoming-item"
+                      key={`${date.friendName}-${date.id}`}
+                    >
+                      <div
+                        className="upcoming-color"
+                        style={{ backgroundColor: date.friendColor }}
+                      />
+
+                      <div className="upcoming-details">
+                        <h3>{date.title}</h3>
+                        <p>{date.friendName}</p>
+                      </div>
+
+                      <div className="upcoming-date">
+                        <strong>
+                          {date.nextDate.toLocaleDateString('en-US', {
+                            day: 'numeric',
+                            month: 'short',
+                          })}
+                        </strong>
+
+                        <span>
+                          {date.daysUntil === 0
+                            ? 'Today!'
+                            : date.daysUntil === 1
+                              ? 'Tomorrow'
+                              : `In ${date.daysUntil} days`}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+
+      {/* FRIEND MODAL */}
+
+      {isModalOpen && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) closeModal()
+          }}
+        >
+          <div className="friend-modal">
+            <div className="modal-heading">
+              <div>
+                <h2>
+                  {editingFriend ? 'Edit friend' : 'Add someone new'}
+                </h2>
+                <p>
+                  {editingFriend
+                    ? 'Update their details.'
+                    : 'A little closer, no matter the distance.'}
+                </p>
+              </div>
+
+              <button
+                className="modal-close"
+                onClick={closeModal}
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit}>
+              <label>
+                Name
+                <input
+                  value={form.name}
+                  onChange={event =>
+                    setForm({ ...form, name: event.target.value })
+                  }
+                  placeholder="Their name"
+                  autoFocus
+                />
+              </label>
+
+              <div className="form-row">
+                <label>
+                  City
+                  <input
+                    value={form.city}
+                    onChange={event =>
+                      setForm({ ...form, city: event.target.value })
+                    }
+                    placeholder="e.g. London"
+                  />
+                </label>
+
+                <label>
+                  Country
+                  <input
+                    value={form.country}
+                    onChange={event =>
+                      setForm({ ...form, country: event.target.value })
+                    }
+                    placeholder="e.g. UK"
+                  />
+                </label>
+              </div>
+
+              <label>
+                Timezone
+                <input
+                  list="timezone-options"
+                  value={form.timezone}
+                  onChange={event =>
+                    setForm({ ...form, timezone: event.target.value })
+                  }
+                  placeholder="Start typing, e.g. Europe/London"
+                />
+
+                <datalist id="timezone-options">
+                  {timezones.map(timezone => (
+                    <option value={timezone} key={timezone} />
+                  ))}
+                </datalist>
+
+                <span className="field-hint">
+                  Choose their timezone from the suggestions.
+                </span>
+              </label>
+
+              <div className="color-field">
+                <span>Choose their color</span>
+                <div className="color-options">
+                  {friendColors.map(color => (
+                    <button
+                      type="button"
+                      key={color}
+                      className={`color-option ${
+                        form.color === color ? 'selected' : ''
+                      }`}
+                      style={{ '--swatch-color': color }}
+                      onClick={() => setForm({ ...form, color })}
+                      aria-label={`Choose color ${color}`}
+                      aria-pressed={form.color === color}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {formError && (
+                <p className="form-error">{formError}</p>
+              )}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="cancel-button"
+                  onClick={closeModal}
+                >
+                  Cancel
+                </button>
+
+                <button type="submit" className="save-button">
+                  {editingFriend ? 'Save changes' : 'Add friend'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* GROUP MODAL */}
+
+      {isGroupModalOpen && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) {
+              closeGroupModal()
+            }
+          }}
+        >
+          <div className="friend-modal group-modal">
+            <div className="modal-heading">
+              <div>
+                <h2>
+                  {editingGroup ? 'Edit group' : 'Create a group'}
+                </h2>
+                <p>
+                  Bring your favourite people together.
+                </p>
+              </div>
+
+              <button
+                className="modal-close"
+                onClick={closeGroupModal}
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={saveGroup}>
+              <label>
+                Group name
+                <input
+                  value={groupForm.name}
+                  onChange={event =>
+                    setGroupForm({
+                      ...groupForm,
+                      name: event.target.value,
+                    })
+                  }
+                  placeholder="e.g. University friends"
+                  autoFocus
+                />
+              </label>
+
+              <label>
+                Description
+                <input
+                  value={groupForm.description}
+                  onChange={event =>
+                    setGroupForm({
+                      ...groupForm,
+                      description: event.target.value,
+                    })
+                  }
+                  placeholder="A little description (optional)"
+                />
+              </label>
+
+              <div className="group-member-picker">
+                <h3>Add people</h3>
+                <p>Select everyone who belongs in this group.</p>
+
+                {friends.length === 0 ? (
+                  <p>No friends available yet.</p>
+                ) : (
+                  <div className="group-member-options">
+                    {friends.map(friend => (
+                      <label
+                        className="group-member-option"
+                        key={friend.id}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={groupForm.memberIds.includes(friend.id)}
+                          onChange={() => toggleGroupMember(friend.id)}
+                        />
+
+                        <span
+                          className="group-member-dot"
+                          style={{ backgroundColor: friend.color }}
+                        />
+
+                        <span>{friend.name}</span>
+                        <small>{friend.city}</small>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="cancel-button"
+                  onClick={closeGroupModal}
+                >
+                  Cancel
+                </button>
+
+                <button type="submit" className="save-button">
+                  {editingGroup ? 'Save changes' : 'Create group'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default App
