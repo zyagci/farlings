@@ -1367,3 +1367,44 @@ button {
 .timezone-overview {
   margin-bottom: 48px;
 }
+.friend-card-actions {
+  display: flex;
+  align-items: center;
+}
+
+.favorite-button {
+  border: none;
+  background: transparent;
+  padding: 2px;
+  color: #B9AAA0;
+  font-size: 21px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.favorite-button:hover,
+.favorite-button.is-favorite {
+  color: #D98560;
+}
+.friend-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.favorite-button {
+  border: none;
+  background: transparent;
+  padding: 2px;
+  color: #B9AAA0;
+  font-size: 21px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.favorite-button:hover,
+.favorite-button.is-favorite {
+  color: #D98560;
+}

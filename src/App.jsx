@@ -374,7 +374,15 @@ function App() {
 
     setSelectedFriendId(null)
   }
-
+  function toggleFavorite(id) {
+  setFriends(current =>
+    current.map(friend =>
+      friend.id === id
+        ? { ...friend, isFavorite: !friend.isFavorite }
+        : friend
+    )
+  )
+}
   function updateFriend(friendId, updates) {
     setFriends(current =>
       current.map(friend =>
@@ -557,7 +565,10 @@ function App() {
     getOffsetMinutes('Europe/Istanbul', currentTime)
   ).length,
 }
-  const displayedFriends = friends
+  
+
+
+const displayedFriends = friends
   .filter(friend => {
     const query = searchQuery.toLowerCase().trim()
 
@@ -568,6 +579,13 @@ function App() {
     )
   })
   .sort((a, b) => {
+    if (a.isYou) return -1
+    if (b.isYou) return 1
+
+    if (Boolean(a.isFavorite) !== Boolean(b.isFavorite)) {
+      return Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite))
+    }
+
     if (sortOrder === 'alphabetical') {
       return a.name.localeCompare(b.name)
     }
@@ -578,6 +596,7 @@ function App() {
 
     return 0
   })
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -777,7 +796,21 @@ function App() {
                 <h3>{friend.name}</h3>
                 <p>{friend.city}, {friend.country}</p>
               </div>
-              <span className="friend-color-dot" />
+              <div className="friend-card-actions">
+                  {!friend.isYou && (
+                    <button
+                      className={`favorite-button ${friend.isFavorite ? 'is-favorite' : ''}`}
+                      onClick={event => {
+                        event.stopPropagation()
+                        toggleFavorite(friend.id)
+                      }}
+                      aria-label={friend.isFavorite ? 'Remove favorite' : 'Add favorite'}
+                      aria-pressed={!!friend.isFavorite}
+                    >
+                      {friend.isFavorite ? '♥' : '♡'}
+                    </button>
+                  )}
+                </div>
             </div>
 
             <div className="friend-card-clock">
@@ -954,7 +987,21 @@ function App() {
                           <h3>{friend.name}</h3>
                           <p>{friend.city}, {friend.country}</p>
                         </div>
-                        <span className="friend-color-dot" />
+                      <div className="friend-card-actions">
+                        {!friend.isYou && (
+                          <button
+                            className={`favorite-button ${friend.isFavorite ? 'is-favorite' : ''}`}
+                            onClick={event => {
+                              event.stopPropagation()
+                              toggleFavorite(friend.id)
+                            }}
+                            aria-label={friend.isFavorite ? 'Remove favorite' : 'Add favorite'}
+                            aria-pressed={!!friend.isFavorite}
+                          >
+                            {friend.isFavorite ? '♥' : '♡'}
+                          </button>
+                        )}
+                      </div>                      
                       </div>
 
                       <div className="friend-card-clock">
@@ -1232,7 +1279,15 @@ function App() {
     </div>
   ) : (
     <div className="friend-grid">
-      {friends.slice(0, 3).map(friend => (
+  {[...friends]
+  .sort((a, b) => {
+    if (a.isYou) return -1
+    if (b.isYou) return 1
+
+    return Number(Boolean(b.isFavorite)) - Number(Boolean(a.isFavorite))
+  })
+  .slice(0, 3)
+  .map(friend => (
         <article
           className="friend-card"
           key={friend.id}
@@ -1252,7 +1307,23 @@ function App() {
               <h3>{friend.name}</h3>
               <p>{friend.city}, {friend.country}</p>
             </div>
-            <span className="friend-color-dot" />
+
+            <div className="friend-card-actions">
+              {!friend.isYou && (
+                <button
+                  className={`favorite-button ${friend.isFavorite ? 'is-favorite' : ''}`}
+                  onClick={event => {
+                    event.stopPropagation()
+                    toggleFavorite(friend.id)
+                  }}
+                  onKeyDown={event => event.stopPropagation()}
+                  aria-label={friend.isFavorite ? 'Remove favorite' : 'Add favorite'}
+                  aria-pressed={!!friend.isFavorite}
+                >
+                  {friend.isFavorite ? '♥' : '♡'}
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="friend-card-clock">
