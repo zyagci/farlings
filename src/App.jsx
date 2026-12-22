@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react'
 import './App.css'
 
@@ -118,6 +117,17 @@ function App() {
   const [editingGroup, setEditingGroup] = useState(null)
   const [groupForm, setGroupForm] = useState(emptyGroupForm)
 
+  const [searchQuery, setSearchQuery] = useState('')
+  const [sortOrder, setSortOrder] = useState('default')
+
+  const [timeFormat, setTimeFormat] = useState(() => {
+  return localStorage.getItem('clockthatgang-time-format') || '24'
+})
+  const [dateFormat, setDateFormat] = useState(() => {
+  return localStorage.getItem('clockthatgang-date-format') || 'day-first'
+})
+  
+
   const selectedFriend = friends.find(
     friend => friend.id === selectedFriendId
   )
@@ -148,23 +158,43 @@ function App() {
     )
   }, [groups])
 
-  function getLocalTime(timezone) {
-    return new Intl.DateTimeFormat('en-GB', {
-      timeZone: timezone,
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(currentTime)
-  }
+  useEffect(() => {
+  localStorage.setItem('clockthatgang-time-format', timeFormat)
+}, [timeFormat])
 
+  useEffect(() => {
+  localStorage.setItem('clockthatgang-date-format', dateFormat)
+}, [dateFormat])
+
+  function getLocalTime(timezone) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: timeFormat === '12',
+  }).format(currentTime)
+}
   function getLocalDate(timezone) {
-    return new Intl.DateTimeFormat('en-US', {
+  const options = dateFormat === 'day-first'
+    ? {
+        day: 'numeric',
+        month: 'short',
+        weekday: 'short',
+      }
+    : {
+        day: 'numeric',
+        month: 'short',
+        weekday: 'short',
+      }
+
+  return new Intl.DateTimeFormat(
+    dateFormat === 'day-first' ? 'en-GB' : 'en-US',
+    {
       timeZone: timezone,
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-    }).format(currentTime)
-  }
+      ...options,
+    }
+  ).format(currentTime)
+}
 
   function getTimeDifference(timezone) {
     const friendOffset = getOffsetMinutes(timezone, currentTime)
@@ -230,6 +260,7 @@ function App() {
 
           return {
             ...date,
+            friendId: friend.id,
             friendName: friend.name,
             friendColor: friend.color,
             nextDate,
@@ -469,11 +500,30 @@ function App() {
     setSelectedFriendId(null)
     setSelectedGroupId(null)
   }
-
+  function openFriends() {
+  setActivePage('friends')
+  setSelectedFriendId(null)
+  setSelectedGroupId(null)
+}
   function openGroups() {
     setActivePage('groups')
     setSelectedFriendId(null)
     setSelectedGroupId(null)
+  }
+  function openDates() {
+  setActivePage('dates')
+  setSelectedFriendId(null)
+  setSelectedGroupId(null)
+}
+  function openSettings() {
+    setActivePage('settings')
+    setSelectedFriendId(null)
+    setSelectedGroupId(null)
+  }
+  function openFriendProfile(friendId) {
+    setActivePage('home')
+    setSelectedGroupId(null)
+    setSelectedFriendId(friendId)
   }
 
   const timezones = typeof Intl.supportedValuesOf === 'function'
@@ -491,7 +541,43 @@ function App() {
         selectedGroup.memberIds.includes(friend.id)
       )
     : []
+  const upcomingDates = getUpcomingDates()
+  const timezoneStats = {
+  zones: new Set(friends.map(friend => friend.timezone)).size,
+  ahead: friends.filter(friend =>
+    getOffsetMinutes(friend.timezone, currentTime) >
+    getOffsetMinutes('Europe/Istanbul', currentTime)
+  ).length,
+  behind: friends.filter(friend =>
+    getOffsetMinutes(friend.timezone, currentTime) <
+    getOffsetMinutes('Europe/Istanbul', currentTime)
+  ).length,
+  same: friends.filter(friend =>
+    getOffsetMinutes(friend.timezone, currentTime) ===
+    getOffsetMinutes('Europe/Istanbul', currentTime)
+  ).length,
+}
+  const displayedFriends = friends
+  .filter(friend => {
+    const query = searchQuery.toLowerCase().trim()
 
+    return (
+      friend.name.toLowerCase().includes(query) ||
+      friend.city.toLowerCase().includes(query) ||
+      friend.country.toLowerCase().includes(query)
+    )
+  })
+  .sort((a, b) => {
+    if (sortOrder === 'alphabetical') {
+      return a.name.localeCompare(b.name)
+    }
+
+    if (sortOrder === 'recent') {
+      return b.id - a.id
+    }
+
+    return 0
+  })
   return (
     <div className="app">
       <aside className="sidebar">
@@ -514,16 +600,24 @@ function App() {
 
           <a
             href="#"
-            className="nav-item"
+            className={`nav-item ${activePage === 'friends' ? 'active' : ''}`}
             onClick={event => {
               event.preventDefault()
-              openHome()
+              openFriends()
             }}
           >
             Friends
           </a>
 
-          <a href="#" className="nav-item">Dates & Countdowns</a>
+          <a href="#"
+          className={`nav-item ${activePage === 'dates' ? 'active' : ''}`}
+          onClick={event => {
+            event.preventDefault()
+            openDates()
+          }}
+        >
+          Dates & Countdowns
+        </a>
 
           <a
             href="#"
@@ -537,8 +631,19 @@ function App() {
           </a>
         </nav>
 
+        
+
         <div className="sidebar-bottom">
-          <a href="#" className="nav-item">Settings</a>
+          <a
+          href="#"
+          className={`nav-item ${activePage === 'settings' ? 'active' : ''}`}
+          onClick={event => {
+            event.preventDefault()
+            openSettings()
+          }}
+        >
+          Settings
+        </a>
           <p>Good friends. Different time zones.</p>
         </div>
       </aside>
@@ -555,8 +660,218 @@ function App() {
           </span>
           <div className="profile">Z</div>
         </header>
+      {activePage === 'settings' ? (
+  <section className="settings-page">
+    <div className="settings-page-heading">
+      <div>
+        <p className="welcome-note">MAKE IT YOURS</p>
+        <h1>Settings.</h1>
+        <p className="welcome-description">
+          A few little things to make ClockThatGang feel like yours.
+        </p>
+      </div>
+    </div>
 
-        {activePage === 'groups' ? (
+    <div className="settings-section">
+      <div className="settings-section-heading">
+        <h2>Time & display</h2>
+        <p>Choose how times and dates appear throughout your world.</p>
+      </div>
+
+      {/* CLOCK FORMAT */}
+      <div className="setting-item">
+        <div>
+          <h3>Clock format</h3>
+          <p>Choose between 12-hour and 24-hour time.</p>
+        </div>
+
+        <select
+          value={timeFormat}
+          onChange={event => setTimeFormat(event.target.value)}
+        >
+          <option value="12">12-hour (3:45 PM)</option>
+          <option value="24">24-hour (15:45)</option>
+        </select>
+      </div>
+
+      {/* DATE FORMAT */}
+      <div className="setting-item">
+        <div>
+          <h3>Date format</h3>
+          <p>Choose how dates appear throughout your world.</p>
+        </div>
+
+        <select
+          value={dateFormat}
+          onChange={event => setDateFormat(event.target.value)}
+        >
+          <option value="day-first">Day first (22 Dec)</option>
+          <option value="month-first">Month first (Dec 22)</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  ) : activePage === 'friends' ? (
+  <section className="friends-page">
+    <div className="friends-page-heading">
+      <div>
+        <p className="welcome-note">YOUR CIRCLE</p>
+        <h1>Your friends.</h1>
+        <p className="welcome-description">
+          Everyone you want to keep a little closer.
+        </p>
+      </div>
+
+      <button className="add-button" onClick={openAddModal}>
+        + Add a friend
+      </button>
+    </div>
+
+    <div className="friend-controls">
+      <input
+        type="search"
+        placeholder="Search people or places..."
+        value={searchQuery}
+        onChange={event => setSearchQuery(event.target.value)}
+      />
+
+      <select
+        value={sortOrder}
+        onChange={event => setSortOrder(event.target.value)}
+      >
+        <option value="default">Default order</option>
+        <option value="alphabetical">Name (A–Z)</option>
+        <option value="recent">Recently added</option>
+      </select>
+    </div>
+
+    <p className="section-subtitle">
+      {displayedFriends.length} {displayedFriends.length === 1 ? 'person' : 'people'} in your circle.
+    </p>
+
+    {displayedFriends.length === 0 ? (
+      <div className="empty-search">
+        <h3>No people found</h3>
+        <p>Try searching for a different name, city, or country.</p>
+      </div>
+    ) : (
+      <div className="friend-grid">
+        {displayedFriends.map(friend => (
+          <article
+            className="friend-card"
+            key={friend.id}
+            style={{ '--friend-color': friend.color }}
+            onClick={() => openFriendProfile(friend.id)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                openFriendProfile(friend.id)
+              }
+            }}
+          >
+            <div className="friend-card-top">
+              <div>
+                <h3>{friend.name}</h3>
+                <p>{friend.city}, {friend.country}</p>
+              </div>
+              <span className="friend-color-dot" />
+            </div>
+
+            <div className="friend-card-clock">
+              {getLocalTime(friend.timezone)}
+            </div>
+
+            <div className="friend-card-bottom">
+              <span>{getTimeDifference(friend.timezone)}</span>
+              <span>{getLocalDate(friend.timezone)}</span>
+            </div>
+          </article>
+        ))}
+      </div>
+    )}
+  </section>
+) : activePage === 'dates' ? (
+
+<section className="dates-page">
+    <div className="dates-page-heading">
+      <div>
+        <p className="welcome-note">THE MOMENTS THAT MATTER</p>
+        <h1>Dates & Countdowns.</h1>
+        <p className="welcome-description">
+          Birthdays, milestones, and little moments worth remembering.
+        </p>
+      </div>
+    </div>
+
+    <div className="dates-overview">
+      <h2>Coming up</h2>
+      <p className="section-subtitle">
+        {upcomingDates.length === 0
+          ? 'Your calendar is quiet for now.'
+          : `${upcomingDates.length} upcoming ${upcomingDates.length === 1 ? 'date' : 'dates'} to look forward to.`}
+      </p>
+    </div>
+
+    <div className="upcoming-list dates-list">
+      {upcomingDates.length === 0 ? (
+        <div className="upcoming-empty">
+          <h3>Nothing coming up just yet.</h3>
+          <p>
+            Add birthdays and important dates from a friend's profile
+            and they will appear here.
+          </p>
+        </div>
+      ) : (
+        upcomingDates.map(date => (
+          <div
+              className="upcoming-item"
+              key={`${date.friendId}-${date.id}`}
+              onClick={() => openFriendProfile(date.friendId)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  openFriendProfile(date.friendId)
+                }
+              }}
+            >
+            <div
+              className="upcoming-color"
+              style={{ backgroundColor: date.friendColor }}
+            />
+
+            <div className="upcoming-details">
+              <h3>{date.title}</h3>
+              <p>{date.friendName}</p>
+            </div>
+
+            <div className="upcoming-date">
+              <strong>
+                {date.nextDate.toLocaleDateString('en-US', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}
+              </strong>
+
+              <span>
+                {date.daysUntil === 0
+                  ? 'Today!'
+                  : date.daysUntil === 1
+                    ? 'Tomorrow'
+                    : `In ${date.daysUntil} days`}
+              </span>
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  </section>
+) : activePage === 'groups' ? (
           selectedGroup ? (
             <section className="groups-page">
               <button
@@ -624,6 +939,13 @@ function App() {
                         setActivePage('home')
                         setSelectedFriendId(friend.id)
                       }}
+                      onKeyDown={event => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        setActivePage('home')
+                        setSelectedFriendId(friend.id)
+                      }
+                    }}
                       role="button"
                       tabIndex={0}
                     >
@@ -884,60 +1206,100 @@ function App() {
             </section>
 
             <section className="people-section">
-              <div className="section-heading">
-                <div>
-                  <h2>Your people</h2>
-                  <p className="section-subtitle">
-                    All your favourite time zones in one place.
-                  </p>
-                </div>
+  <div className="section-heading">
+    <div>
+      <h2>Your people</h2>
+      <p className="section-subtitle">
+        A little glimpse of everyone's world.
+      </p>
+    </div>
 
-                <button className="add-button" onClick={openAddModal}>
-                  + Add a friend
-                </button>
-              </div>
+    <button
+      className="see-all"
+      onClick={openFriends}
+    >
+      View all friends →
+    </button>
+  </div>
 
-              <div className="friend-grid">
-                {friends.map(friend => (
-                  <article
-                    className="friend-card"
-                    key={friend.id}
-                    style={{ '--friend-color': friend.color }}
-                    onClick={() => setSelectedFriendId(friend.id)}
-                    onKeyDown={event => {
-                      if (
-                        event.key === 'Enter' ||
-                        event.key === ' '
-                      ) {
-                        event.preventDefault()
-                        setSelectedFriendId(friend.id)
-                      }
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Open ${friend.name}'s profile`}
-                  >
-                    <div className="friend-card-top">
-                      <div>
-                        <h3>{friend.name}</h3>
-                        <p>{friend.city}, {friend.country}</p>
-                      </div>
-                      <span className="friend-color-dot" />
-                    </div>
+  {friends.length === 0 ? (
+    <div className="empty-search">
+      <h3>Your circle is empty.</h3>
+      <p>Add someone to see their local time here.</p>
+      <button className="add-button" onClick={openAddModal}>
+        + Add a friend
+      </button>
+    </div>
+  ) : (
+    <div className="friend-grid">
+      {friends.slice(0, 3).map(friend => (
+        <article
+          className="friend-card"
+          key={friend.id}
+          style={{ '--friend-color': friend.color }}
+          onClick={() => openFriendProfile(friend.id)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              openFriendProfile(friend.id)
+            }
+          }}
+        >
+          <div className="friend-card-top">
+            <div>
+              <h3>{friend.name}</h3>
+              <p>{friend.city}, {friend.country}</p>
+            </div>
+            <span className="friend-color-dot" />
+          </div>
 
-                    <div className="friend-card-clock">
-                      {getLocalTime(friend.timezone)}
-                    </div>
+          <div className="friend-card-clock">
+            {getLocalTime(friend.timezone)}
+          </div>
 
-                    <div className="friend-card-bottom">
-                      <span>{getTimeDifference(friend.timezone)}</span>
-                      <span>{getLocalDate(friend.timezone)}</span>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
+          <div className="friend-card-bottom">
+            <span>{getTimeDifference(friend.timezone)}</span>
+            <span>{getLocalDate(friend.timezone)}</span>
+          </div>
+        </article>
+      ))}
+    </div>
+  )}
+</section>
+        <section className="timezone-overview">
+          <div className="section-heading">
+            <div>
+              <h2>Your world, connected.</h2>
+              <p className="section-subtitle">
+                A little snapshot of your time-zone spread.
+              </p>
+            </div>
+          </div>
 
+          <div className="timezone-stats">
+            <div className="timezone-stat">
+              <strong>{timezoneStats.zones}</strong>
+              <span>Time zones</span>
+            </div>
+
+            <div className="timezone-stat">
+              <strong>{timezoneStats.ahead}</strong>
+              <span>Ahead of you</span>
+            </div>
+
+            <div className="timezone-stat">
+              <strong>{timezoneStats.behind}</strong>
+              <span>Behind you</span>
+            </div>
+
+            <div className="timezone-stat">
+              <strong>{timezoneStats.same}</strong>
+              <span>Same time</span>
+            </div>
+          </div>
+        </section>
             <section className="upcoming-section">
               <div className="section-heading">
                 <div>
@@ -946,19 +1308,36 @@ function App() {
                     Little moments worth remembering.
                   </p>
                 </div>
-                <a href="#" className="see-all">See all dates →</a>
+                <a href="#"
+                className="see-all"
+                onClick={event => {
+                  event.preventDefault()
+                  openDates()
+                }}
+              >
+                See all dates →
+              </a>
               </div>
 
               <div className="upcoming-list">
-                {getUpcomingDates().length === 0 ? (
+                {upcomingDates.length === 0 ? (
                   <div className="upcoming-empty">
                     Nothing coming up just yet.
                   </div>
                 ) : (
-                  getUpcomingDates().map(date => (
+                  upcomingDates.map(date => (
                     <div
                       className="upcoming-item"
                       key={`${date.friendName}-${date.id}`}
+                      onClick={() => openFriendProfile(date.friendId)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault()
+                          openFriendProfile(date.friendId)
+                        }
+                      }}
                     >
                       <div
                         className="upcoming-color"
@@ -1237,6 +1616,7 @@ function App() {
         </div>
       )}
     </div>
+  
   )
 }
 

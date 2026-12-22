@@ -265,13 +265,19 @@ button {
 /* Upcoming dates */
 
 .see-all {
-  color: #B27659;
-  font-size: 13px;
+  background: transparent;
+  border: none;
+  color: #D98560;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
   text-decoration: none;
 }
 
 .see-all:hover {
+  color: #B98568;
   text-decoration: underline;
+  outline: none;
 }
 
 .upcoming-empty {
@@ -1008,4 +1014,356 @@ button {
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+/* GROUPS REFINEMENTS */
+
+.group-list-item {
+  outline: none;
+}
+
+.group-list-item:focus-visible {
+  outline: 2px solid #D98560;
+  outline-offset: -2px;
+}
+
+.group-list-item:hover .group-arrow {
+  transform: translateX(4px);
+}
+
+.group-arrow {
+  transition: transform 0.2s ease;
+}
+
+.groups-empty {
+  border-top: 1px solid #E8DED3;
+  border-bottom: 1px solid #E8DED3;
+}
+
+.groups-empty .add-button {
+  margin-top: 12px;
+}
+
+.group-modal {
+  max-width: 500px;
+}
+
+.group-member-option:hover {
+  background: #FAF6F0;
+}
+
+.group-member-option input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.group-member-option span:last-of-type {
+  font-weight: 500;
+}
+
+.groups-page .friend-grid {
+  margin-top: 20px;
+}
+
+@media (max-width: 600px) {
+  .groups-page-heading {
+    margin-top: 25px;
+    margin-bottom: 30px;
+  }
+
+  .group-list-item {
+    padding: 18px 5px;
+  }
+
+  .group-list-main p {
+    max-width: 220px;
+    line-height: 1.5;
+  }
+
+  .group-member-count {
+    font-size: 11px;
+  }
+}
+/* DATES & COUNTDOWNS */
+
+.dates-page {
+  padding-top: 35px;
+}
+
+.dates-page-heading {
+  margin-bottom: 55px;
+}
+
+.dates-page-heading h1 {
+  margin: 8px 0;
+}
+
+.dates-overview {
+  margin-bottom: 22px;
+}
+
+.dates-overview h2 {
+  font-size: 21px;
+  margin-bottom: 6px;
+}
+
+.dates-list {
+  max-width: 850px;
+}
+
+.dates-list .upcoming-item {
+  padding: 22px 5px;
+}
+
+.dates-list .upcoming-date strong {
+  font-size: 15px;
+}
+
+.dates-list .upcoming-empty {
+  padding: 35px 20px;
+  border-top: 1px solid #E8DED3;
+  border-bottom: 1px solid #E8DED3;
+  text-align: center;
+}
+
+.dates-list .upcoming-empty h3 {
+  margin-bottom: 8px;
+  color: #49382F;
+}
+
+.dates-list .upcoming-empty p {
+  color: #9A8B80;
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .dates-page {
+    padding-top: 20px;
+  }
+
+  .dates-page-heading {
+    margin-bottom: 35px;
+  }
+
+  .dates-list .upcoming-item {
+    gap: 12px;
+  }
+}
+.upcoming-item[role="button"] {
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.upcoming-item[role="button"]:hover {
+  background: #F7F0E9;
+}
+
+.upcoming-item[role="button"]:focus-visible {
+  outline: 2px solid #D98560;
+  outline-offset: 2px;
+}
+.friend-controls {
+  display: flex;
+  gap: 12px;
+  margin: 20px 0 24px;
+}
+
+.friend-controls input,
+.friend-controls select {
+  padding: 11px 14px;
+  border: 1px solid #E8DED3;
+  background: #FFFDF9;
+  color: #49382F;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.friend-controls input {
+  width: 260px;
+}
+
+.friend-controls select {
+  cursor: pointer;
+}
+
+.friend-controls input:focus,
+.friend-controls select:focus {
+  outline: 2px solid #D98560;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .friend-controls {
+    flex-direction: column;
+  }
+
+  .friend-controls input {
+    width: 100%;
+  }
+}
+.empty-search {
+  padding: 40px 20px;
+  text-align: center;
+  background: #FFFDF9;
+  border: 1px solid #E8DED3;
+  border-radius: 8px;
+}
+
+.empty-search h3 {
+  margin: 0 0 8px;
+  font-family: 'Fraunces', serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.empty-search p {
+  margin: 0;
+  color: #8B796D;
+  font-size: 13px;
+}
+/* Settings */
+
+.settings-page {
+  max-width: 1000px;
+}
+
+.settings-page-heading {
+  margin-bottom: 42px;
+}
+
+.settings-section {
+  background: #FFFDF9;
+  border: 1px solid #E8DED3;
+  padding: 28px;
+  border-radius: 8px;
+  max-width: 700px;
+}
+
+.settings-section-heading {
+  padding-bottom: 22px;
+  border-bottom: 1px solid #E8DED3;
+}
+
+.settings-section-heading h2 {
+  margin: 0 0 6px;
+  font-family: 'Fraunces', serif;
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.settings-section-heading p,
+.setting-item p {
+  margin: 0;
+  color: #8B796D;
+  font-size: 13px;
+}
+
+.setting-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-top: 22px;
+}
+
+.setting-item h3 {
+  margin: 0 0 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.setting-item select {
+  padding: 10px 12px;
+  border: 1px solid #E8DED3;
+  background: #FAF6F0;
+  color: #49382F;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.setting-item select:focus {
+  outline: 2px solid #D98560;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .setting-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+/* FRIENDS PAGE */
+
+.friends-page {
+  width: 100%;
+}
+
+.friends-page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+
+.friends-page-heading h1 {
+  margin: 8px 0;
+}
+
+.friends-page-heading .welcome-description {
+  margin-bottom: 0;
+}
+
+.friends-page > .friend-controls {
+  margin-bottom: 18px;
+}
+
+.friends-page > .section-subtitle {
+  margin-bottom: 22px;
+}
+/* TIMEZONE OVERVIEW */
+
+.timezone-overview {
+  margin-top: 42px;
+}
+
+.timezone-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.timezone-stat {
+  background: #FFFDF9;
+  border: 1px solid #E8DED3;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timezone-stat strong {
+  font-family: 'Fraunces', serif;
+  font-size: 30px;
+  color: #49382F;
+}
+
+.timezone-stat span {
+  font-size: 13px;
+  color: #827267;
+}
+
+@media (max-width: 700px) {
+  .timezone-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.timezone-overview {
+  margin-bottom: 48px;
 }
