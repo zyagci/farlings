@@ -1754,3 +1754,28 @@ button {
     margin-top: 4px;
   }
 }
+/* Mobile friend modal stability */
+
+@media (max-width: 520px) {
+  .modal-backdrop {
+    place-items: start center;
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .friend-modal {
+    width: 100%;
+    max-height: calc(100dvh - 32px);
+    margin: 0 auto;
+    box-sizing: border-box;
+  }
+
+  .friend-modal input {
+    font-size: 16px;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}

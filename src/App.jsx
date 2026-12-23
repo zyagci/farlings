@@ -17,14 +17,23 @@ const initialFriends = [
 ]
 
 const friendColors = [
-  '#D98560',
-  '#B98568',
-  '#82977C',
-  '#7895B2',
-  '#A28AB5',
-  '#C78391',
-  '#78A99A',
-  '#B49A67',
+  '#D98560', // Terracotta
+  '#B98568', // Clay
+  '#82977C', // Sage
+  '#7895B2', // Dusty blue
+  '#A28AB5', // Lavender
+  '#C78391', // Dusty rose
+  '#78A99A', // Seafoam
+  '#B49A67', // Mustard
+
+  '#C49A7A', // Sand
+  '#9B806B', // Mocha
+  '#A3A875', // Olive
+  '#6F8990', // Slate teal
+  '#C28DAD', // Mauve
+  '#D49B78', // Peach
+  '#8E9DBB', // Periwinkle
+  '#A68C78', // Taupe
 ]
 
 const emptyForm = {
