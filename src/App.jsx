@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react'
+import cityTimezones from 'city-timezones'
+import moment from 'moment-timezone'
 import './App.css'
 
 const initialFriends = [
@@ -167,7 +169,18 @@ function App() {
   localStorage.setItem('clockthatgang-date-format', dateFormat)
 }, [dateFormat])
 
-  function getLocalTime(timezone) {
+ function getTimezoneAbbr(timezone) {
+  if (!timezone) return ''
+
+  const offset = moment.tz(timezone).utcOffset()
+  const hours = offset / 60
+
+  if (hours === 0) return 'UTC+0'
+
+  return `UTC${hours > 0 ? '+' : ''}${hours}`
+}
+
+function getLocalTime(timezone) {
   return new Intl.DateTimeFormat('en-GB', {
     timeZone: timezone,
     hour: '2-digit',
@@ -350,6 +363,36 @@ function getUpcomingDates() {
     minutes: Math.floor((totalSeconds % 3600) / 60),
     seconds: totalSeconds % 60,
   }
+}
+function handleCityLookup() {
+  const cityName = form.city.trim()
+
+  if (!cityName) return
+
+  const matches = cityTimezones.lookupViaCity(cityName)
+
+  if (matches.length === 0) {
+    setForm(current => ({
+      ...current,
+      country: '',
+      timezone: '',
+    }))
+    setFormError('City not found. Try another spelling.')
+    return
+  }
+
+  const match = [...matches].sort(
+    (a, b) => (b.pop || 0) - (a.pop || 0)
+  )[0]
+
+  setForm(current => ({
+    ...current,
+    city: match.city,
+    country: match.country,
+    timezone: match.timezone,
+  }))
+
+  setFormError('')
 }
   function openAddModal() {
     setEditingFriend(null)
@@ -617,16 +660,6 @@ function getUpcomingDates() {
     setSelectedGroupId(null)
     setSelectedFriendId(friendId)
   }
-
-  const timezones = typeof Intl.supportedValuesOf === 'function'
-    ? Intl.supportedValuesOf('timeZone')
-    : [
-        'Europe/Istanbul',
-        'Europe/London',
-        'America/New_York',
-        'America/Los_Angeles',
-        'Asia/Tokyo',
-      ]
 
   const groupMembers = selectedGroup
     ? friends.filter(friend =>
@@ -1213,9 +1246,9 @@ const displayedFriends = friends
 
                 <h1>{selectedFriend.name}</h1>
 
-                <p>
-                  {selectedFriend.timezone.replaceAll('_', ' ')}
-                </p>
+               <p>
+                {getTimezoneAbbr(selectedFriend.timezone)}
+              </p>
               </div>
 
               <div className="profile-clock">
@@ -1687,52 +1720,44 @@ const displayedFriends = friends
                 />
               </label>
 
-              <div className="form-row">
-                <label>
-                  City
-                  <input
-                    value={form.city}
-                    onChange={event =>
-                      setForm({ ...form, city: event.target.value })
-                    }
-                    placeholder="e.g. London"
-                  />
-                </label>
+            <div className="form-row">
+            <label>
+              City
+              <input
+                value={form.city}
+                onChange={event =>
+                  setForm({
+                    ...form,
+                    city: event.target.value,
+                    country: '',
+                    timezone: '',
+                  })
+                }
+                onBlur={handleCityLookup}
+                placeholder="e.g. Abu Dhabi"
+              />
+            </label>
 
-                <label>
-                  Country
-                  <input
-                    value={form.country}
-                    onChange={event =>
-                      setForm({ ...form, country: event.target.value })
-                    }
-                    placeholder="e.g. UK"
-                  />
-                </label>
-              </div>
+            <label>
+              Country
+              <input
+                value={form.country}
+                readOnly
+                placeholder="Filled automatically"
+              />
+            </label>
+          </div>
 
-              <label>
-                Timezone
-                <input
-                  list="timezone-options"
-                  value={form.timezone}
-                  onChange={event =>
-                    setForm({ ...form, timezone: event.target.value })
-                  }
-                  placeholder="Start typing, e.g. Europe/London"
-                />
+          <label>
+            Timezone
+            <input
+              value={getTimezoneAbbr(form.timezone)}
+              readOnly
+              placeholder="Filled automatically"
+            />
+          </label>
 
-                <datalist id="timezone-options">
-                  {timezones.map(timezone => (
-                    <option value={timezone} key={timezone} />
-                  ))}
-                </datalist>
-
-                <span className="field-hint">
-                  Choose their timezone from the suggestions.
-                </span>
-              </label>
-
+            
               <div className="color-field">
                 <span>Choose their color</span>
                 <div className="color-options">
