@@ -12,24 +12,6 @@ const initialFriends = [
     isYou: true,
     notes: '',
   },
-  {
-    id: 2,
-    name: 'Alex',
-    city: 'New York',
-    country: 'USA',
-    timezone: 'America/New_York',
-    color: '#D98560',
-    notes: '',
-  },
-  {
-    id: 3,
-    name: 'Maya',
-    city: 'London',
-    country: 'UK',
-    timezone: 'Europe/London',
-    color: '#82977C',
-    notes: '',
-  },
 ]
 
 const friendColors = [
@@ -76,6 +58,21 @@ function getOffsetMinutes(timezone, date) {
   return match[1] === '+' ? minutes : -minutes
 }
 
+function getZonedDateTime(year, month, day, hour, minute, timezone) {
+  const utcGuess = Date.UTC(year, month - 1, day, hour, minute)
+  const firstOffset = getOffsetMinutes(timezone, new Date(utcGuess))
+
+  let result = new Date(utcGuess - firstOffset * 60000)
+
+  const correctedOffset = getOffsetMinutes(timezone, result)
+
+  if (correctedOffset !== firstOffset) {
+    result = new Date(utcGuess - correctedOffset * 60000)
+  }
+
+  return result
+}
+
 function App() {
   const [currentTime, setCurrentTime] = useState(new Date())
 
@@ -87,6 +84,7 @@ function App() {
       return initialFriends
     }
   })
+  const [selectedDate, setSelectedDate] = useState(null)
 
   const [groups, setGroups] = useState(() => {
     try {
@@ -99,12 +97,15 @@ function App() {
   })
 
   const [dateForm, setDateForm] = useState({
-    title: '',
-    date: '',
-    recurring: true,
-  })
+  title: '',
+  date: '',
+  time: '00:00',
+  recurring: true,
+  isBirthday: false,
+})
 
   const [activePage, setActivePage] = useState('home')
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [selectedFriendId, setSelectedFriendId] = useState(null)
   const [selectedGroupId, setSelectedGroupId] = useState(null)
 
@@ -215,63 +216,141 @@ function App() {
     return `${amount} ${direction}`
   }
 
-  function getUpcomingDates() {
-    const today = new Date(
-      currentTime.getFullYear(),
-      currentTime.getMonth(),
-      currentTime.getDate()
-    )
+function getUpcomingDates() {
+  const getDayNumber = (year, month, day) =>
+    Date.UTC(year, month - 1, day) / 86400000
 
-    const getDayNumber = date =>
-      Date.UTC(
-        date.getFullYear(),
-        date.getMonth(),
-        date.getDate()
-      ) / 86400000
+  return friends
+    .flatMap(friend =>
+      (friend.dates || []).map(date => {
+        const [year, month, day] = date.date.split('-').map(Number)
+        const isBirthday = date.isBirthday === true
 
-    return friends
-      .flatMap(friend =>
-        (friend.dates || []).map(date => {
-          const [year, month, day] = date.date.split('-').map(Number)
+        let nextDate
+        let daysUntil
+        let birthdayYear
 
-          let nextDate
+        if (isBirthday) {
+          const friendToday = Object.fromEntries(
+            new Intl.DateTimeFormat('en-US', {
+              timeZone: friend.timezone,
+              year: 'numeric',
+              month: 'numeric',
+              day: 'numeric',
+            }).formatToParts(currentTime).map(part => [
+              part.type,
+              Number(part.value),
+            ])
+          )
+
+          birthdayYear = friendToday.year
+
+          nextDate = getZonedDateTime(
+            birthdayYear,
+            month,
+            day,
+            0,
+            0,
+            friend.timezone
+          )
+
+          if (nextDate <= currentTime) {
+            birthdayYear += 1
+            nextDate = getZonedDateTime(
+              birthdayYear,
+              month,
+              day,
+              0,
+              0,
+              friend.timezone
+            )
+          }
+
+          const todayNumber = getDayNumber(
+            friendToday.year,
+            friendToday.month,
+            friendToday.day
+          )
+
+          daysUntil =
+            getDayNumber(birthdayYear, month, day) - todayNumber
+        } else {
+          const today = new Date(
+            currentTime.getFullYear(),
+            currentTime.getMonth(),
+            currentTime.getDate()
+          )
+
+          const [hours, minutes] = (date.time || '00:00')
+            .split(':')
+            .map(Number)
 
           if (date.recurring) {
             nextDate = new Date(
               currentTime.getFullYear(),
               month - 1,
-              day
+              day,
+              hours,
+              minutes
             )
 
-            if (getDayNumber(nextDate) < getDayNumber(today)) {
+            if (nextDate <= currentTime) {
               nextDate = new Date(
                 currentTime.getFullYear() + 1,
                 month - 1,
-                day
+                day,
+                hours,
+                minutes
               )
             }
           } else {
-            nextDate = new Date(year, month - 1, day)
+            nextDate = new Date(
+              year,
+              month - 1,
+              day,
+              hours,
+              minutes
+            )
 
-            if (getDayNumber(nextDate) < getDayNumber(today)) {
-              return null
-            }
+            if (nextDate <= currentTime) return null
           }
 
-          return {
-            ...date,
-            friendId: friend.id,
-            friendName: friend.name,
-            friendColor: friend.color,
-            nextDate,
-            daysUntil: getDayNumber(nextDate) - getDayNumber(today),
-          }
-        })
-      )
-      .filter(Boolean)
-      .sort((a, b) => a.daysUntil - b.daysUntil)
+          daysUntil =
+            Math.round(nextDate.setHours(0, 0, 0, 0) / 86400000) -
+            Math.round(today.getTime() / 86400000)
+        }
+
+        return {
+          ...date,
+          friendId: friend.id,
+          friendName: friend.name,
+          friendColor: friend.color,
+          nextDate,
+          daysUntil,
+          turningAge: isBirthday ? birthdayYear - year : undefined,
+          timezone: isBirthday ? friend.timezone : undefined,
+        }
+      })
+    )
+    .filter(Boolean)
+    .sort((a, b) => a.nextDate - b.nextDate)
+}
+
+  function getCountdownParts(date) {
+  const difference = Math.max(
+    0,
+    date.getTime() - currentTime.getTime()
+  )
+
+  const totalSeconds = Math.floor(difference / 1000)
+
+  return {
+    days: Math.floor(totalSeconds / 86400),
+    hours: Math.floor((totalSeconds % 86400) / 3600),
+    minutes: Math.floor((totalSeconds % 3600) / 60),
+    seconds: totalSeconds % 60,
   }
-
+}
   function openAddModal() {
     setEditingFriend(null)
     setForm(emptyForm)
@@ -400,7 +479,10 @@ function App() {
       id: Date.now(),
       title: dateForm.title.trim(),
       date: dateForm.date,
+      time: dateForm.time,
       recurring: dateForm.recurring,
+      isBirthday: dateForm.isBirthday,
+
     }
 
     updateFriend(friendId, {
@@ -410,7 +492,9 @@ function App() {
     setDateForm({
       title: '',
       date: '',
+      time: '00:00',
       recurring: true,
+      isBirthday: false,
     })
   }
 
@@ -598,11 +682,22 @@ const displayedFriends = friends
   })
 
   return (
-    <div className="app">
+    <div className={`app ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <aside className="sidebar">
-        <div className="logo">
-          <span className="logo-mark">c.</span>
-          <h2>clockthatgang</h2>
+        <div
+          className="logo"
+          onClick={() => setSidebarCollapsed(prev => !prev)}
+          role="button"
+          tabIndex={0}
+          aria-label="Toggle sidebar"
+          onKeyDown={event => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              setSidebarCollapsed(prev => !prev)
+            }
+          }}
+        >
+          <h2>farlings</h2>
         </div>
 
         <nav className="navigation">
@@ -663,22 +758,32 @@ const displayedFriends = friends
         >
           Settings
         </a>
-          <p>Good friends. Different time zones.</p>
+          <a
+            href="https://buymeacoffee.com/zyagci"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="coffee-link"
+          >
+            Buy me a coffee ☕
+          </a>
         </div>
       </aside>
+      
+      
 
       <main className="main-content">
         <header className="topbar">
-          <span>
-            {new Intl.DateTimeFormat('en-US', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            }).format(currentTime)}
-          </span>
-          <div className="profile">Z</div>
-        </header>
+        <span>
+          {new Intl.DateTimeFormat('en-US', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          }).format(currentTime)}
+        </span>
+        <div className="profile">Z</div>
+      </header>
+
       {activePage === 'settings' ? (
   <section className="settings-page">
     <div className="settings-page-heading">
@@ -686,7 +791,7 @@ const displayedFriends = friends
         <p className="welcome-note">MAKE IT YOURS</p>
         <h1>Settings.</h1>
         <p className="welcome-description">
-          A few little things to make ClockThatGang feel like yours.
+          A few little things to make farlings feel like yours.
         </p>
       </div>
     </div>
@@ -862,13 +967,13 @@ const displayedFriends = friends
           <div
               className="upcoming-item"
               key={`${date.friendId}-${date.id}`}
-              onClick={() => openFriendProfile(date.friendId)}
+              onClick={() => setSelectedDate(date)}
               role="button"
               tabIndex={0}
               onKeyDown={event => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault()
-                  openFriendProfile(date.friendId)
+                  setSelectedDate(date)
                 }
               }}
             >
@@ -1185,6 +1290,13 @@ const displayedFriends = friends
                       setDateForm({ ...dateForm, date: event.target.value })
                     }
                   />
+                  <input
+                    type="time"
+                    value={dateForm.time}
+                    onChange={event =>
+                      setDateForm({ ...dateForm, time: event.target.value })
+                    }
+                  />
 
                   <label className="recurring-option">
                     <input
@@ -1199,6 +1311,19 @@ const displayedFriends = friends
                     />
                     Repeats every year
                   </label>
+              <label className="recurring-option">
+              <input
+                type="checkbox"
+                checked={dateForm.isBirthday}
+                onChange={event =>
+                  setDateForm({
+                    ...dateForm,
+                    isBirthday: event.target.checked,
+                  })
+                }
+              />
+              Is this a birthday?
+            </label>
 
                   <button type="submit" className="save-button">
                     + Add date
@@ -1400,13 +1525,13 @@ const displayedFriends = friends
                     <div
                       className="upcoming-item"
                       key={`${date.friendName}-${date.id}`}
-                      onClick={() => openFriendProfile(date.friendId)}
+                      onClick={() => setSelectedDate(date)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={event => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault()
-                          openFriendProfile(date.friendId)
+                          setSelectedDate(date)
                         }
                       }}
                     >
@@ -1444,7 +1569,80 @@ const displayedFriends = friends
           </>
         )}
       </main>
+    {/* COUNTDOWN MODAL */}
 
+{selectedDate && (
+  <div
+    className="modal-backdrop"
+    onMouseDown={event => {
+      if (event.target === event.currentTarget) {
+        setSelectedDate(null)
+      }
+    }}
+  >
+    <div className="friend-modal">
+      <div className="modal-heading">
+        <div>
+          <p className="welcome-note">COUNTING DOWN TO</p>
+          <h2>{selectedDate.title}</h2>
+          <p>
+          For {selectedDate.friendName}
+          {selectedDate.timezone && (
+            <> · Their local time ({friends.find(
+              friend => friend.id === selectedDate.friendId
+            )?.city})</>
+          )}
+        </p>
+        </div>
+
+        <button
+          className="modal-close"
+          onClick={() => setSelectedDate(null)}
+          aria-label="Close"
+        >
+          ×
+        </button>
+      </div>
+
+      <div className="countdown-display">
+  {(() => {
+    const countdown = getCountdownParts(selectedDate.nextDate)
+
+    return (
+      <>
+        <div className="countdown-units">
+          {[
+            { value: countdown.days, label: 'DAYS' },
+            { value: countdown.hours, label: 'HOURS' },
+            { value: countdown.minutes, label: 'MINUTES' },
+            { value: countdown.seconds, label: 'SECONDS' },
+          ].map(unit => (
+            <div className="countdown-unit" key={unit.label}>
+              <strong>
+                {String(unit.value).padStart(2, '0')}
+              </strong>
+              <span>{unit.label}</span>
+            </div>
+          ))}
+        </div>
+
+        <p>
+        {selectedDate.nextDate.toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })}
+        {selectedDate.isBirthday && (
+          <> · Turning {selectedDate.turningAge}!</>
+        )}
+      </p>
+      </>
+    )
+  })()}
+</div>
+    </div>
+  </div>
+)}
       {/* FRIEND MODAL */}
 
       {isModalOpen && (
