@@ -87,6 +87,33 @@ function getZonedDateTime(year, month, day, hour, minute, timezone) {
 }
 
 function App() {
+  const [userId, setUserId] = useState(undefined)
+
+  useEffect(() => {
+    // INITIAL_SESSION also covers the first load. Avoid a competing getSession().
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => setUserId(session?.user.id ?? null)
+    )
+    return () => subscription.unsubscribe()
+  }, [])
+
+  if (userId === undefined) return <div className="auth-page">Loading farlings...</div>
+  if (!userId) return <Auth />
+
+  return <Account key={userId} userId={userId} />
+}
+
+function Account({ userId }) {
+  const storageKey = 'farlings:' + userId + ':'
+  const [currentTime, setCurrentTime] = useState(new Date())
+  const [dataLoading, setDataLoading] = useState(true)
+  const [dataError, setDataError] = useState('')
+  const [friends, setFriends] = useState(initialFriends)
+  const [groups, setGroups] = useState([])
+  const [selectedDate, setSelectedDate] = useState(null)
+  const [loaded, setLoaded] = useState(null)
+  const draftKey = storageKey + 'draft'
+
   async function handleProfileSave() {
   setProfileError('')
   setProfileMessage('')
@@ -126,7 +153,7 @@ function App() {
         display_name: cleanName,
         username: cleanUsername,
       })
-      .eq('id', session.user.id)
+      .eq('id', userId)
 
     if (error) throw error
 
@@ -147,365 +174,152 @@ function App() {
     setProfileSaving(false)
   }
 }
-  const [session, setSession] = useState(null)
-  const [authLoading, setAuthLoading] = useState(true)
   const [userProfile, setUserProfile] = useState(null)
   const [profileName, setProfileName] = useState('')
   const [profileUsername, setProfileUsername] = useState('')
   const [profileMessage, setProfileMessage] = useState('')
   const [profileError, setProfileError] = useState('')
   const [profileSaving, setProfileSaving] = useState(false)
-  
-  async function migrateLocalData() {
-  const savedFriends = JSON.parse(
-    localStorage.getItem('clockthatgang-friends') || '[]'
-  )
 
-  const savedGroups = JSON.parse(
-    localStorage.getItem('clockthatgang-groups') || '[]'
-  )
+  // The old clockthatgang friends/groups have no owner. Never infer one
+  // from the current login or write account data back to those keys.
+  useEffect(() => {
+    let cancelled = false
 
-  const oldFriends = savedFriends.filter(friend => !friend.isYou)
-  const selfEntry = savedFriends.find(friend => friend.isYou)
-
-  // Migrate friends
-  const { data: existingFriends, error: friendsError } = await supabase
-    .from('friends')
-    .select('id, legacy_id')
-    .eq('owner_id', session.user.id)
-
-  if (friendsError) throw friendsError
-
-  const migratedFriends = []
-
-  for (const friend of oldFriends) {
-    const oldId = friend.legacyId ?? friend.id
-
-    const existing = existingFriends.find(
-      item => item.legacy_id === String(oldId)
-      )
-
-    let newId = existing?.id
-
-    if (!newId) {
+    async function loadProfile() {
       const { data, error } = await supabase
-        .from('friends')
-        .insert({
-          owner_id: session.user.id,
-          legacy_id: String(oldId),
+        .from('profiles')
+        .select('username, display_name')
+        .eq('id', userId)
+        .single()
+
+      if (error) {
+        console.error('Could not load profile:', error)
+        return
+      }
+
+      if (cancelled) return
+      setUserProfile(data)
+      setProfileName(data.display_name)
+      setProfileUsername(data.username)
+    }
+
+    loadProfile()
+    return () => { cancelled = true }
+  }, [userId])
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadUserData() {
+      try {
+        const { data: savedFriends, error: friendsError } = await supabase
+          .from('friends')
+          .select(`
+            id,
+            legacy_id,
+            name,
+            city,
+            country,
+            timezone,
+            color,
+            is_favorite,
+            friend_notes(content),
+            friend_dates(id, legacy_id, title, date, time, recurring, is_birthday)
+          `)
+          .eq('owner_id', userId)
+          .eq('friend_notes.owner_id', userId)
+          .eq('friend_dates.owner_id', userId)
+
+        if (cancelled) return
+        if (friendsError) throw friendsError
+
+        const loadedFriends = savedFriends.map(friend => ({
+          id: friend.id,
+          legacyId: friend.legacy_id,
           name: friend.name,
           city: friend.city,
           country: friend.country,
           timezone: friend.timezone,
           color: friend.color,
-          is_favorite: !!friend.isFavorite,
-        })
-        .select('id')
-        .single()
+          isFavorite: friend.is_favorite,
+          notes: friend.friend_notes?.[0]?.content || '',
+          dates: (friend.friend_dates || []).map(date => ({
+            id: date.id,
+            legacyId: date.legacy_id,
+            title: date.title,
+            date: date.date,
+            time: date.time,
+            recurring: date.recurring,
+            isBirthday: date.is_birthday,
+          })),
+        }))
 
-      if (error) throw error
-      newId = data.id
-    }
+        const { data: savedGroups, error: groupsError } = await supabase
+          .from('groups')
+          .select(`
+            id,
+            legacy_id,
+            name,
+            description,
+            group_members(friend_id, member_user_id)
+          `)
+          .eq('owner_id', userId)
 
-    migratedFriends.push({
-      ...friend,
-      id: newId,
-      legacyId: String(oldId),
-    })
-  }
+        if (cancelled) return
+        if (groupsError) throw groupsError
 
-  // Migrate private notes and important dates
-  for (const friend of migratedFriends) {
-    if (friend.notes?.trim()) {
-      const { error } = await supabase
-        .from('friend_notes')
-        .upsert(
-          {
-            owner_id: session.user.id,
-            friend_id: friend.id,
-            content: friend.notes,
-          },
-          { onConflict: 'owner_id,friend_id' }
-        )
-
-      if (error) throw error
-    }
-
-    const { data: existingDates, error: datesError } = await supabase
-      .from('friend_dates')
-      .select('legacy_id')
-      .eq('owner_id', session.user.id)
-      .eq('friend_id', friend.id)
-
-    if (datesError) throw datesError
-
-    for (const date of friend.dates || []) {
-      if (
-        existingDates.some(
-          item => item.legacy_id === String(date.id)
-        )
-      ) continue
-
-      const { error } = await supabase
-        .from('friend_dates')
-        .insert({
-          owner_id: session.user.id,
-          friend_id: friend.id,
-          legacy_id: String(date.id),
-          title: date.title,
-          date: date.date,
-          time: date.time || null,
-          recurring: !!date.recurring,
-          is_birthday: !!date.isBirthday,
-        })
-
-      if (error) throw error
-    }
-  }
-
-  // Migrate groups
-  const { data: existingGroups, error: groupsError } = await supabase
-    .from('groups')
-    .select('id, legacy_id')
-    .eq('owner_id', session.user.id)
-
-  if (groupsError) throw groupsError
-
-  const migratedGroups = []
-
-  for (const group of savedGroups) {
-    const oldGroupId = group.legacyId ?? group.id
-    const existing = existingGroups.find(
-      item => item.legacy_id === String(oldGroupId)
-    )
-
-    let newId = existing?.id
-
-    if (!newId) {
-      const { data, error } = await supabase
-        .from('groups')
-        .insert({
-          owner_id: session.user.id,
-          legacy_id: String(oldGroupId),
+        const loadedGroups = savedGroups.map(group => ({
+          id: group.id,
+          legacyId: group.legacy_id,
           name: group.name,
-          description: group.description || '',
-        })
-        .select('id')
-        .single()
+          description: group.description,
+          memberIds: (group.group_members || []).map(member =>
+            member.member_user_id === userId
+              ? initialFriends[0].id
+              : member.friend_id
+          ).filter(Boolean),
+        }))
 
-      if (error) throw error
-      newId = data.id
-    }
-
-    migratedGroups.push({
-      ...group,
-      id: newId,
-      legacy_id: String(oldGroupId),
-    })
-  }
-
-  // Migrate group memberships
-  for (let i = 0; i < savedGroups.length; i++) {
-    const oldGroup = savedGroups[i]
-    const newGroup = migratedGroups[i]
-
-    for (const oldMemberId of oldGroup.memberIds || []) {
-      if (
-        selfEntry &&
-        String(oldMemberId) === String(selfEntry.id)
-      ) {
-        const { error } = await supabase
-          .from('group_members')
-          .upsert(
-            {
-              group_id: newGroup.id,
-              member_user_id: session.user.id,
-            },
-            { onConflict: 'group_id,member_user_id' }
-          )
-
-        if (error) throw error
-        continue
+        const remote = { friends: [...initialFriends, ...loadedFriends], groups: loadedGroups }
+        const snapshot = JSON.stringify(remote)
+        const rawDraft = localStorage.getItem(draftKey)
+        let draft = rawDraft && JSON.parse(rawDraft)
+        // Keep conflicting edits recoverable without hiding newer server data.
+        if (draft && draft.baseline !== snapshot) {
+          localStorage.setItem(draftKey + ':backup:' + crypto.randomUUID(), rawDraft)
+          localStorage.removeItem(draftKey)
+          draft = null
+        }
+        const data = draft ?? remote
+        setLoaded({ baseline: snapshot, data })
+        setFriends(data.friends)
+        setGroups(data.groups)
+      } catch (error) {
+        if (cancelled) return
+        console.error('Could not load your data:', error)
+        setDataError('We could not load your data. Please refresh and try again.')
+      } finally {
+        if (!cancelled) setDataLoading(false)
       }
-
-      const friend = migratedFriends.find(
-        item => item.legacyId === String(oldMemberId)
-      )
-
-      if (!friend) continue
-
-      const { error } = await supabase
-        .from('group_members')
-        .upsert(
-          {
-            group_id: newGroup.id,
-            friend_id: friend.id,
-          },
-          { onConflict: 'group_id,friend_id' }
-        )
-
-      if (error) throw error
     }
-  }
 
-  return {
-    friends: migratedFriends,
-    groups: migratedGroups,
-  }
-}
+    loadUserData()
+    return () => { cancelled = true }
+  }, [userId, draftKey])
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-      setAuthLoading(false)
-    })
-    
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
-      setAuthLoading(false)
-    })
-
-    return () => subscription.unsubscribe()
-  }, [])
-
-  useEffect(() => {
-  if (!session?.user) return
-
-  async function loadProfile() {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('username, display_name')
-      .eq('id', session.user.id)
-      .single()
-
-    if (error) {
-      console.error('Could not load profile:', error)
+    if (!loaded || (friends === loaded.data.friends && groups === loaded.data.groups)) return
+    const { baseline } = loaded
+    if (JSON.stringify({ friends, groups }) === baseline) {
+      if (JSON.parse(localStorage.getItem(draftKey))?.baseline === baseline) {
+        localStorage.removeItem(draftKey)
+      }
       return
     }
+    localStorage.setItem(draftKey, JSON.stringify({ baseline, friends, groups }))
+  }, [loaded, friends, groups, draftKey])
 
-    setUserProfile(data)
-    setProfileName(data.display_name)
-    setProfileUsername(data.username)
-  }
-
-  loadProfile()
-}, [session])
-
-useEffect(() => {
-  if (!session?.user) return
-
-  async function loadUserData() {
-    setDataLoading(true)
-    setDataError('')
-
-    try {
-      const migratedData = await migrateLocalData()
-
-      const { data: savedFriends, error: friendsError } = await supabase
-        .from('friends')
-        .select(`
-          id,
-          legacy_id,
-          name,
-          city,
-          country,
-          timezone,
-          color,
-          is_favorite,
-          friend_notes(content),
-          friend_dates(id, legacy_id, title, date, time, recurring, is_birthday)
-        `)
-        .eq('owner_id', session.user.id)
-
-      if (friendsError) throw friendsError
-
-      const loadedFriends = savedFriends.map(friend => ({
-        id: friend.id,
-        legacyId: friend.legacy_id,
-        name: friend.name,
-        city: friend.city,
-        country: friend.country,
-        timezone: friend.timezone,
-        color: friend.color,
-        isFavorite: friend.is_favorite,
-        notes: friend.friend_notes?.[0]?.content || '',
-        dates: (friend.friend_dates || []).map(date => ({
-          id: date.id,
-          legacyId: date.legacy_id,
-          title: date.title,
-          date: date.date,
-          time: date.time,
-          recurring: date.recurring,
-          isBirthday: date.is_birthday,
-        })),
-      }))
-
-      const { data: savedGroups, error: groupsError } = await supabase
-        .from('groups')
-        .select(`
-          id,
-          legacy_id,
-          name,
-          description,
-          group_members(friend_id, member_user_id)
-        `)
-        .eq('owner_id', session.user.id)
-
-      if (groupsError) throw groupsError
-
-      const loadedGroups = savedGroups.map(group => ({
-        id: group.id,
-        legacyId: group.legacy_id,
-        name: group.name,
-        description: group.description,
-        memberIds: (group.group_members || []).map(member =>
-          member.member_user_id === session.user.id
-            ? 'you'
-            : member.friend_id
-        ).filter(Boolean),
-      }))
-
-      setFriends([
-        ...initialFriends,
-        ...loadedFriends,
-      ])
-      setGroups(loadedGroups)
-    } catch (error) {
-      console.error('Could not load your data:', error)
-      setDataError('We could not load your data. Please refresh and try again.')
-    } finally {
-      setDataLoading(false)
-    }
-  }
-
-  loadUserData()
-}, [session])
-
-  const [currentTime, setCurrentTime] = useState(new Date())
-  const [dataLoading, setDataLoading] = useState(false)
-  const [dataError, setDataError] = useState('')
-
-  const [friends, setFriends] = useState(() => {
-  try {
-    return JSON.parse(localStorage.getItem('clockthatgang-friends')) || initialFriends
-  } catch {
-    return initialFriends
-  }
-})
-
-  const [selectedDate, setSelectedDate] = useState(null)
-
-  const [groups, setGroups] = useState(() => {
-    try {
-      return JSON.parse(
-        localStorage.getItem('clockthatgang-groups')
-      ) || []
-    } catch {
-      return []
-    }
-  })
 
   const [dateForm, setDateForm] = useState({
   title: '',
@@ -516,16 +330,16 @@ useEffect(() => {
 })
 
   const [activePage, setActivePage] = useState(() => {
-    return sessionStorage.getItem('farlings-active-page') || 'home'
+    return sessionStorage.getItem(storageKey + 'active-page') || 'home'
 })
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [selectedFriendId, setSelectedFriendId] = useState(() => {
-  const saved = sessionStorage.getItem('farlings-selected-friend')
+  const saved = sessionStorage.getItem(storageKey + 'selected-friend')
   return saved ? JSON.parse(saved) : null
 })
 
 const [selectedGroupId, setSelectedGroupId] = useState(() => {
-  const saved = sessionStorage.getItem('farlings-selected-group')
+  const saved = sessionStorage.getItem(storageKey + 'selected-group')
   return saved ? JSON.parse(saved) : null
 })
 
@@ -542,10 +356,10 @@ const [selectedGroupId, setSelectedGroupId] = useState(() => {
   const [sortOrder, setSortOrder] = useState('default')
 
   const [timeFormat, setTimeFormat] = useState(() => {
-  return localStorage.getItem('clockthatgang-time-format') || '24'
+  return localStorage.getItem(storageKey + 'time-format') || '24'
 })
   const [dateFormat, setDateFormat] = useState(() => {
-  return localStorage.getItem('clockthatgang-date-format') || 'day-first'
+  return localStorage.getItem(storageKey + 'date-format') || 'day-first'
 })
   
 
@@ -566,42 +380,30 @@ const [selectedGroupId, setSelectedGroupId] = useState(() => {
   }, [])
 
   useEffect(() => {
-  sessionStorage.setItem('farlings-active-page', activePage)
-}, [activePage])
+  sessionStorage.setItem(storageKey + 'active-page', activePage)
+}, [storageKey, activePage])
 
   useEffect(() => {
     sessionStorage.setItem(
-      'farlings-selected-friend',
+      storageKey + 'selected-friend',
       JSON.stringify(selectedFriendId)
     )
-  }, [selectedFriendId])
+  }, [storageKey, selectedFriendId])
 
   useEffect(() => {
     sessionStorage.setItem(
-      'farlings-selected-group',
+      storageKey + 'selected-group',
       JSON.stringify(selectedGroupId)
     )
-  }, [selectedGroupId])
+  }, [storageKey, selectedGroupId])
 
   useEffect(() => {
-  if (dataLoading) return
-
-  localStorage.setItem('clockthatgang-friends', JSON.stringify(friends))
-}, [friends, dataLoading])
+  localStorage.setItem(storageKey + 'time-format', timeFormat)
+}, [storageKey, timeFormat])
 
   useEffect(() => {
-  if (dataLoading) return
-
-  localStorage.setItem('clockthatgang-groups', JSON.stringify(groups))
-}, [groups, dataLoading])
-
-  useEffect(() => {
-  localStorage.setItem('clockthatgang-time-format', timeFormat)
-}, [timeFormat])
-
-  useEffect(() => {
-  localStorage.setItem('clockthatgang-date-format', dateFormat)
-}, [dateFormat])
+  localStorage.setItem(storageKey + 'date-format', dateFormat)
+}, [storageKey, dateFormat])
 
  function getTimezoneAbbr(timezone) {
   if (!timezone) return ''
@@ -953,7 +755,7 @@ function handleCityLookup() {
     if (!dateForm.title.trim() || !dateForm.date) return
 
     const newDate = {
-      id: Date.now(),
+      id: crypto.randomUUID(),
       title: dateForm.title.trim(),
       date: dateForm.date,
       time: dateForm.time,
@@ -1147,14 +949,9 @@ const displayedFriends = friends
 
     return 0
   })
-    if (authLoading) {
+  if (dataLoading) {
     return <div className="auth-page">Loading farlings...</div>
   }
-
-  if (!session) {
-    return <Auth />
-  }
-  
 
   if (dataError) {
     return <div className="auth-page">{dataError}</div>
