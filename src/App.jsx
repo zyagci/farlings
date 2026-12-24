@@ -1,7 +1,9 @@
+import { supabase } from './supabaseClient'
 import { useState, useEffect } from 'react'
 import cityTimezones from 'city-timezones'
 import moment from 'moment-timezone'
 import './App.css'
+import Auth from './Auth'
 
 const initialFriends = [
   {
@@ -85,16 +87,414 @@ function getZonedDateTime(year, month, day, hour, minute, timezone) {
 }
 
 function App() {
+  async function handleProfileSave() {
+  setProfileError('')
+  setProfileMessage('')
+
+  const cleanName = profileName.trim()
+  const cleanUsername = profileUsername.trim().toLowerCase()
+
+  if (!cleanName) {
+    setProfileError('Please enter a display name.')
+    return
+  }
+
+  if (!/^[a-z0-9_]{3,20}$/.test(cleanUsername)) {
+    setProfileError('Username must be 3–20 characters and use only letters, numbers, or underscores.')
+    return
+  }
+
+  setProfileSaving(true)
+
+  try {
+    if (cleanUsername !== userProfile.username) {
+      const { data: isAvailable, error: usernameError } = await supabase
+        .rpc('is_username_available', {
+          candidate_username: cleanUsername,
+        })
+
+      if (usernameError) throw usernameError
+
+      if (!isAvailable) {
+        throw new Error('That username is already taken. Try another one!')
+      }
+    }
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        display_name: cleanName,
+        username: cleanUsername,
+      })
+      .eq('id', session.user.id)
+
+    if (error) throw error
+
+    setUserProfile({
+      display_name: cleanName,
+      username: cleanUsername,
+    })
+    setProfileName(cleanName)
+    setProfileUsername(cleanUsername)
+    setProfileMessage('Profile updated!')
+  } catch (err) {
+    if (err.code === '23505') {
+      setProfileError('That username is already taken. Try another one!')
+    } else {
+      setProfileError(err.message)
+    }
+  } finally {
+    setProfileSaving(false)
+  }
+}
+  const [session, setSession] = useState(null)
+  const [authLoading, setAuthLoading] = useState(true)
+  const [userProfile, setUserProfile] = useState(null)
+  const [profileName, setProfileName] = useState('')
+  const [profileUsername, setProfileUsername] = useState('')
+  const [profileMessage, setProfileMessage] = useState('')
+  const [profileError, setProfileError] = useState('')
+  const [profileSaving, setProfileSaving] = useState(false)
+  
+  async function migrateLocalData() {
+  const savedFriends = JSON.parse(
+    localStorage.getItem('clockthatgang-friends') || '[]'
+  )
+
+  const savedGroups = JSON.parse(
+    localStorage.getItem('clockthatgang-groups') || '[]'
+  )
+
+  const oldFriends = savedFriends.filter(friend => !friend.isYou)
+  const selfEntry = savedFriends.find(friend => friend.isYou)
+
+  // Migrate friends
+  const { data: existingFriends, error: friendsError } = await supabase
+    .from('friends')
+    .select('id, legacy_id')
+    .eq('owner_id', session.user.id)
+
+  if (friendsError) throw friendsError
+
+  const migratedFriends = []
+
+  for (const friend of oldFriends) {
+    const oldId = friend.legacyId ?? friend.id
+
+    const existing = existingFriends.find(
+      item => item.legacy_id === String(oldId)
+      )
+
+    let newId = existing?.id
+
+    if (!newId) {
+      const { data, error } = await supabase
+        .from('friends')
+        .insert({
+          owner_id: session.user.id,
+          legacy_id: String(oldId),
+          name: friend.name,
+          city: friend.city,
+          country: friend.country,
+          timezone: friend.timezone,
+          color: friend.color,
+          is_favorite: !!friend.isFavorite,
+        })
+        .select('id')
+        .single()
+
+      if (error) throw error
+      newId = data.id
+    }
+
+    migratedFriends.push({
+      ...friend,
+      id: newId,
+      legacyId: String(oldId),
+    })
+  }
+
+  // Migrate private notes and important dates
+  for (const friend of migratedFriends) {
+    if (friend.notes?.trim()) {
+      const { error } = await supabase
+        .from('friend_notes')
+        .upsert(
+          {
+            owner_id: session.user.id,
+            friend_id: friend.id,
+            content: friend.notes,
+          },
+          { onConflict: 'owner_id,friend_id' }
+        )
+
+      if (error) throw error
+    }
+
+    const { data: existingDates, error: datesError } = await supabase
+      .from('friend_dates')
+      .select('legacy_id')
+      .eq('owner_id', session.user.id)
+      .eq('friend_id', friend.id)
+
+    if (datesError) throw datesError
+
+    for (const date of friend.dates || []) {
+      if (
+        existingDates.some(
+          item => item.legacy_id === String(date.id)
+        )
+      ) continue
+
+      const { error } = await supabase
+        .from('friend_dates')
+        .insert({
+          owner_id: session.user.id,
+          friend_id: friend.id,
+          legacy_id: String(date.id),
+          title: date.title,
+          date: date.date,
+          time: date.time || null,
+          recurring: !!date.recurring,
+          is_birthday: !!date.isBirthday,
+        })
+
+      if (error) throw error
+    }
+  }
+
+  // Migrate groups
+  const { data: existingGroups, error: groupsError } = await supabase
+    .from('groups')
+    .select('id, legacy_id')
+    .eq('owner_id', session.user.id)
+
+  if (groupsError) throw groupsError
+
+  const migratedGroups = []
+
+  for (const group of savedGroups) {
+    const oldGroupId = group.legacyId ?? group.id
+    const existing = existingGroups.find(
+      item => item.legacy_id === String(oldGroupId)
+    )
+
+    let newId = existing?.id
+
+    if (!newId) {
+      const { data, error } = await supabase
+        .from('groups')
+        .insert({
+          owner_id: session.user.id,
+          legacy_id: String(oldGroupId),
+          name: group.name,
+          description: group.description || '',
+        })
+        .select('id')
+        .single()
+
+      if (error) throw error
+      newId = data.id
+    }
+
+    migratedGroups.push({
+      ...group,
+      id: newId,
+      legacy_id: String(oldGroupId),
+    })
+  }
+
+  // Migrate group memberships
+  for (let i = 0; i < savedGroups.length; i++) {
+    const oldGroup = savedGroups[i]
+    const newGroup = migratedGroups[i]
+
+    for (const oldMemberId of oldGroup.memberIds || []) {
+      if (
+        selfEntry &&
+        String(oldMemberId) === String(selfEntry.id)
+      ) {
+        const { error } = await supabase
+          .from('group_members')
+          .upsert(
+            {
+              group_id: newGroup.id,
+              member_user_id: session.user.id,
+            },
+            { onConflict: 'group_id,member_user_id' }
+          )
+
+        if (error) throw error
+        continue
+      }
+
+      const friend = migratedFriends.find(
+        item => item.legacyId === String(oldMemberId)
+      )
+
+      if (!friend) continue
+
+      const { error } = await supabase
+        .from('group_members')
+        .upsert(
+          {
+            group_id: newGroup.id,
+            friend_id: friend.id,
+          },
+          { onConflict: 'group_id,friend_id' }
+        )
+
+      if (error) throw error
+    }
+  }
+
+  return {
+    friends: migratedFriends,
+    groups: migratedGroups,
+  }
+}
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session)
+      setAuthLoading(false)
+    })
+    
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session)
+      setAuthLoading(false)
+    })
+
+    return () => subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+  if (!session?.user) return
+
+  async function loadProfile() {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('username, display_name')
+      .eq('id', session.user.id)
+      .single()
+
+    if (error) {
+      console.error('Could not load profile:', error)
+      return
+    }
+
+    setUserProfile(data)
+    setProfileName(data.display_name)
+    setProfileUsername(data.username)
+  }
+
+  loadProfile()
+}, [session])
+
+useEffect(() => {
+  if (!session?.user) return
+
+  async function loadUserData() {
+    setDataLoading(true)
+    setDataError('')
+
+    try {
+      const migratedData = await migrateLocalData()
+
+      const { data: savedFriends, error: friendsError } = await supabase
+        .from('friends')
+        .select(`
+          id,
+          legacy_id,
+          name,
+          city,
+          country,
+          timezone,
+          color,
+          is_favorite,
+          friend_notes(content),
+          friend_dates(id, legacy_id, title, date, time, recurring, is_birthday)
+        `)
+        .eq('owner_id', session.user.id)
+
+      if (friendsError) throw friendsError
+
+      const loadedFriends = savedFriends.map(friend => ({
+        id: friend.id,
+        legacyId: friend.legacy_id,
+        name: friend.name,
+        city: friend.city,
+        country: friend.country,
+        timezone: friend.timezone,
+        color: friend.color,
+        isFavorite: friend.is_favorite,
+        notes: friend.friend_notes?.[0]?.content || '',
+        dates: (friend.friend_dates || []).map(date => ({
+          id: date.id,
+          legacyId: date.legacy_id,
+          title: date.title,
+          date: date.date,
+          time: date.time,
+          recurring: date.recurring,
+          isBirthday: date.is_birthday,
+        })),
+      }))
+
+      const { data: savedGroups, error: groupsError } = await supabase
+        .from('groups')
+        .select(`
+          id,
+          legacy_id,
+          name,
+          description,
+          group_members(friend_id, member_user_id)
+        `)
+        .eq('owner_id', session.user.id)
+
+      if (groupsError) throw groupsError
+
+      const loadedGroups = savedGroups.map(group => ({
+        id: group.id,
+        legacyId: group.legacy_id,
+        name: group.name,
+        description: group.description,
+        memberIds: (group.group_members || []).map(member =>
+          member.member_user_id === session.user.id
+            ? 'you'
+            : member.friend_id
+        ).filter(Boolean),
+      }))
+
+      setFriends([
+        ...initialFriends,
+        ...loadedFriends,
+      ])
+      setGroups(loadedGroups)
+    } catch (error) {
+      console.error('Could not load your data:', error)
+      setDataError('We could not load your data. Please refresh and try again.')
+    } finally {
+      setDataLoading(false)
+    }
+  }
+
+  loadUserData()
+}, [session])
+
   const [currentTime, setCurrentTime] = useState(new Date())
+  const [dataLoading, setDataLoading] = useState(false)
+  const [dataError, setDataError] = useState('')
 
   const [friends, setFriends] = useState(() => {
-    try {
-      const saved = localStorage.getItem('clockthatgang-friends')
-      return saved ? JSON.parse(saved) : initialFriends
-    } catch {
-      return initialFriends
-    }
-  })
+  try {
+    return JSON.parse(localStorage.getItem('clockthatgang-friends')) || initialFriends
+  } catch {
+    return initialFriends
+  }
+})
+
   const [selectedDate, setSelectedDate] = useState(null)
 
   const [groups, setGroups] = useState(() => {
@@ -115,10 +515,19 @@ function App() {
   isBirthday: false,
 })
 
-  const [activePage, setActivePage] = useState('home')
+  const [activePage, setActivePage] = useState(() => {
+    return sessionStorage.getItem('farlings-active-page') || 'home'
+})
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  const [selectedFriendId, setSelectedFriendId] = useState(null)
-  const [selectedGroupId, setSelectedGroupId] = useState(null)
+  const [selectedFriendId, setSelectedFriendId] = useState(() => {
+  const saved = sessionStorage.getItem('farlings-selected-friend')
+  return saved ? JSON.parse(saved) : null
+})
+
+const [selectedGroupId, setSelectedGroupId] = useState(() => {
+  const saved = sessionStorage.getItem('farlings-selected-group')
+  return saved ? JSON.parse(saved) : null
+})
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingFriend, setEditingFriend] = useState(null)
@@ -157,18 +566,34 @@ function App() {
   }, [])
 
   useEffect(() => {
-    localStorage.setItem(
-      'clockthatgang-friends',
-      JSON.stringify(friends)
-    )
-  }, [friends])
+  sessionStorage.setItem('farlings-active-page', activePage)
+}, [activePage])
 
   useEffect(() => {
-    localStorage.setItem(
-      'clockthatgang-groups',
-      JSON.stringify(groups)
+    sessionStorage.setItem(
+      'farlings-selected-friend',
+      JSON.stringify(selectedFriendId)
     )
-  }, [groups])
+  }, [selectedFriendId])
+
+  useEffect(() => {
+    sessionStorage.setItem(
+      'farlings-selected-group',
+      JSON.stringify(selectedGroupId)
+    )
+  }, [selectedGroupId])
+
+  useEffect(() => {
+  if (dataLoading) return
+
+  localStorage.setItem('clockthatgang-friends', JSON.stringify(friends))
+}, [friends, dataLoading])
+
+  useEffect(() => {
+  if (dataLoading) return
+
+  localStorage.setItem('clockthatgang-groups', JSON.stringify(groups))
+}, [groups, dataLoading])
 
   useEffect(() => {
   localStorage.setItem('clockthatgang-time-format', timeFormat)
@@ -722,6 +1147,18 @@ const displayedFriends = friends
 
     return 0
   })
+    if (authLoading) {
+    return <div className="auth-page">Loading farlings...</div>
+  }
+
+  if (!session) {
+    return <Auth />
+  }
+  
+
+  if (dataError) {
+    return <div className="auth-page">{dataError}</div>
+  }
 
   return (
     <div className={`app ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
@@ -826,7 +1263,7 @@ const displayedFriends = friends
         <div className="profile">Z</div>
       </header>
 
-      {activePage === 'settings' ? (
+        {activePage === 'settings' ? (
   <section className="settings-page">
     <div className="settings-page-heading">
       <div>
@@ -840,17 +1277,48 @@ const displayedFriends = friends
 
     <div className="settings-section">
       <div className="settings-section-heading">
+        <h2>Your profile</h2>
+        <p>Manage how you appear to your friends on farlings.</p>
+      </div>
+
+      <div className="setting-item">
+        <div>
+          <h3>Display name</h3>
+          <p>Your name as it appears in the app.</p>
+        </div>
+        <input
+          type="text"
+          value={profileName}
+          onChange={event => setProfileName(event.target.value)}
+          placeholder="Your name"
+        />
+      </div>
+
+      <div className="setting-item">
+        <div>
+          <h3>Username</h3>
+          <p>Your unique farlings username.</p>
+        </div>
+        <input
+          type="text"
+          value={profileUsername}
+          onChange={event => setProfileUsername(event.target.value.toLowerCase())}
+          placeholder="Your username"
+        />
+      </div>
+    </div>
+
+    <div className="settings-section">
+      <div className="settings-section-heading">
         <h2>Time & display</h2>
         <p>Choose how times and dates appear throughout your world.</p>
       </div>
 
-      {/* CLOCK FORMAT */}
       <div className="setting-item">
         <div>
           <h3>Clock format</h3>
           <p>Choose between 12-hour and 24-hour time.</p>
         </div>
-
         <select
           value={timeFormat}
           onChange={event => setTimeFormat(event.target.value)}
@@ -860,13 +1328,11 @@ const displayedFriends = friends
         </select>
       </div>
 
-      {/* DATE FORMAT */}
       <div className="setting-item">
         <div>
           <h3>Date format</h3>
           <p>Choose how dates appear throughout your world.</p>
         </div>
-
         <select
           value={dateFormat}
           onChange={event => setDateFormat(event.target.value)}
@@ -876,9 +1342,17 @@ const displayedFriends = friends
         </select>
       </div>
     </div>
-  </section>
 
-  ) : activePage === 'friends' ? (
+    <div className="profile-save">
+      <button onClick={handleProfileSave} disabled={profileSaving}>
+        {profileSaving ? 'Saving...' : 'Save changes'}
+      </button>
+      {profileError && <p className="profile-error">{profileError}</p>}
+      {profileMessage && <p className="profile-message">{profileMessage}</p>}
+    </div>
+  </section>
+) : activePage === 'friends' ? (
+
   <section className="friends-page">
     <div className="friends-page-heading">
       <div>
@@ -1412,7 +1886,7 @@ const displayedFriends = friends
             <section className="welcome">
               <div>
                 <p className="welcome-note">YOUR WORLD, AT A GLANCE</p>
-                <h1>Hey, Zeynep.</h1>
+                <h1>Hey, {userProfile?.display_name || 'there'}.</h1>
                 <p className="welcome-description">
                   Here's where everyone is right now.
                 </p>
