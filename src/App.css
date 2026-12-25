@@ -2022,3 +2022,11 @@ button {
     gap: 8px;
   }
 }
+
+.friend-location-field {
+  min-width: 0;
+}
+
+.friend-location-results {
+  margin-top: 6px;
+}

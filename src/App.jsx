@@ -2,8 +2,8 @@ import {
   changeFriends, changeMemberships, deleteFriend, mapFriend, mapFriendDate, saveFriend, snapshot,
 } from './friendChanges'
 import { supabase } from './supabaseClient'
-import { useState, useEffect } from 'react'
-import cityTimezones from 'city-timezones'
+import { useState, useEffect, useMemo } from 'react'
+import { findFriendLocations } from './friendLocations'
 import moment from 'moment-timezone'
 import './App.css'
 import Auth from './Auth'
@@ -435,6 +435,10 @@ const [selectedGroupId, setSelectedGroupId] = useState(() => {
   const [showFriendRequests, setShowFriendRequests] = useState(Boolean(inviterUsername))
   const [editingFriend, setEditingFriend] = useState(null)
   const [form, setForm] = useState(emptyForm)
+  const locationChoices = useMemo(
+    () => form.timezone ? [] : findFriendLocations(form.city),
+    [form.city, form.timezone]
+  )
   const [formError, setFormError] = useState('')
 
   const [isGroupModalOpen, setIsGroupModalOpen] = useState(false)
@@ -691,36 +695,16 @@ function getUpcomingDates() {
     seconds: totalSeconds % 60,
   }
 }
-function handleCityLookup() {
-  const cityName = form.city.trim()
-
-  if (!cityName) return
-
-  const matches = cityTimezones.lookupViaCity(cityName)
-
-  if (matches.length === 0) {
+  function selectFriendLocation(location) {
     setForm(current => ({
       ...current,
-      country: '',
-      timezone: '',
+      city: location.city,
+      country: location.country,
+      timezone: location.timezone,
     }))
-    setFormError('City not found. Try another spelling.')
-    return
+    setFormError('')
   }
 
-  const match = [...matches].sort(
-    (a, b) => (b.pop || 0) - (a.pop || 0)
-  )[0]
-
-  setForm(current => ({
-    ...current,
-    city: match.city,
-    country: match.country,
-    timezone: match.timezone,
-  }))
-
-  setFormError('')
-}
   function openAddModal() {
     if (friendBusy) return
     setEditingFriend(null)
@@ -787,11 +771,19 @@ function handleCityLookup() {
     if (friendBusy) return
     setFormError('')
 
+    const location = !form.timezone && locationChoices.length === 1 ? locationChoices[0] : form
+    if (!location.timezone && form.city.trim()) {
+      setFormError(locationChoices.length
+        ? 'Choose a matching city or state to set the time zone.'
+        : 'No matching city or state. Try a different spelling or add the state after the city.')
+      return
+    }
+
     const cleanedForm = {
       name: form.name.trim(),
-      city: form.city.trim(),
-      country: form.country.trim(),
-      timezone: form.timezone.trim(),
+      city: location.city.trim(),
+      country: location.country.trim(),
+      timezone: location.timezone.trim(),
       color: form.color,
     }
 
@@ -2357,22 +2349,31 @@ const displayedFriends = friends
               </label>
 
             <div className="form-row">
-            <label>
-              City
-              <input
-                value={form.city}
-                onChange={event =>
-                  setForm({
-                    ...form,
-                    city: event.target.value,
-                    country: '',
-                    timezone: '',
-                  })
-                }
-                onBlur={handleCityLookup}
-                placeholder="e.g. Abu Dhabi"
-              />
-            </label>
+            <div className="friend-location-field">
+              <label>
+                City / State
+                <input
+                  value={form.city}
+                  onChange={event => {
+                    setForm({ ...form, city: event.target.value, country: '', timezone: '' })
+                    setFormError('')
+                  }}
+                  onBlur={() => {
+                    if (locationChoices.length === 1) selectFriendLocation(locationChoices[0])
+                  }}
+                  placeholder="e.g. Chicago, IL"
+                />
+              </label>
+              {locationChoices.length > 1 && (
+                <ul className="auth-city-results friend-location-results" aria-label="Matching cities and states">
+                  {locationChoices.map(choice => (
+                    <li key={choice.key}>
+                      <button type="button" onClick={() => selectFriendLocation(choice)}>{choice.label}</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
 
             <label>
               Country
