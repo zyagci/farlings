@@ -8,6 +8,8 @@ import moment from 'moment-timezone'
 import './App.css'
 import Auth from './Auth'
 import FriendRequests from './FriendRequests'
+import GroupSharing from './GroupSharing'
+import TimezoneSharing from './TimezoneSharing'
 
 const initialFriends = [
   {
@@ -112,7 +114,13 @@ function Account({ userId }) {
   const [currentTime, setCurrentTime] = useState(new Date())
   const [dataLoading, setDataLoading] = useState(true)
   const [dataError, setDataError] = useState('')
-  const [friends, setFriends] = useState(initialFriends)
+  const [storedFriends, setFriends] = useState(initialFriends)
+  const [sharedFriendTimezones, setSharedFriendTimezones] = useState({})
+  const [timezonesVersion, setTimezonesVersion] = useState(0)
+  const friends = storedFriends.map(friend => {
+    const timezone = sharedFriendTimezones[friend.id]
+    return timezone ? { ...friend, timezone } : friend
+  })
   const [groups, setGroups] = useState([])
   const [selectedDate, setSelectedDate] = useState(null)
   const [loaded, setLoaded] = useState(null)
@@ -203,6 +211,28 @@ function Account({ userId }) {
     }
   }
 
+
+  useEffect(() => {
+    let controller
+
+    async function refreshFriendTimezones() {
+      controller?.abort()
+      controller = new AbortController()
+      const { signal } = controller
+      const { data, error } = await supabase.rpc('my_friends_shared_timezones').abortSignal(signal)
+      if (signal.aborted) return
+      setSharedFriendTimezones(error ? {} : Object.fromEntries(
+        data.map(row => [row.friend_row_id, row.timezone])
+      ))
+    }
+
+    refreshFriendTimezones()
+    window.addEventListener('focus', refreshFriendTimezones)
+    return () => {
+      controller?.abort()
+      window.removeEventListener('focus', refreshFriendTimezones)
+    }
+  }, [userId, timezonesVersion])
 
   // The old clockthatgang friends/groups have no owner. Never infer one
   // from the current login or write account data back to those keys.
@@ -314,17 +344,17 @@ function Account({ userId }) {
   }, [userId, draftKey])
 
   useEffect(() => {
-    if (!loaded || (friends === loaded.data?.friends && groups === loaded.data?.groups)) return
+    if (!loaded || (storedFriends === loaded.data?.friends && groups === loaded.data?.groups)) return
     const { baseline } = loaded
-    if (snapshot({ friends, groups }) === baseline) {
+    if (snapshot({ friends: storedFriends, groups }) === baseline) {
       const stored = JSON.parse(localStorage.getItem(draftKey))
       if (stored && (stored.baseline === baseline || stored.baseline === loaded.previous)) {
         localStorage.removeItem(draftKey)
       }
       return
     }
-    localStorage.setItem(draftKey, JSON.stringify({ baseline, friends, groups }))
-  }, [loaded, friends, groups, draftKey])
+    localStorage.setItem(draftKey, JSON.stringify({ baseline, friends: storedFriends, groups }))
+  }, [loaded, storedFriends, groups, draftKey])
 
 
   const [dateForm, setDateForm] = useState({
@@ -335,7 +365,20 @@ function Account({ userId }) {
   isBirthday: false,
 })
 
+  const [groupInviteToken, setGroupInviteToken] = useState(() => {
+    const token = new URLSearchParams(window.location.search).get('groupInvite') || ''
+    return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token) ? token : ''
+  })
+
+  function clearGroupInvite() {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('groupInvite')
+    window.history.replaceState(window.history.state, '', url)
+    setGroupInviteToken('')
+  }
+
   const [activePage, setActivePage] = useState(() => {
+    if (groupInviteToken) return 'groups'
     return sessionStorage.getItem(storageKey + 'active-page') || 'home'
 })
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -345,6 +388,7 @@ function Account({ userId }) {
 })
 
 const [selectedGroupId, setSelectedGroupId] = useState(() => {
+  if (groupInviteToken) return null
   const saved = sessionStorage.getItem(storageKey + 'selected-group')
   return saved ? JSON.parse(saved) : null
 })
@@ -653,6 +697,7 @@ function handleCityLookup() {
   }
 
   function openEditModal(friend) {
+    friend = storedFriends.find(item => item.id === friend.id) ?? friend
     setEditingFriend(friend)
     setForm({
       name: friend.name,
@@ -1322,6 +1367,8 @@ const displayedFriends = friends
         <p>Choose how times and dates appear throughout your world.</p>
       </div>
 
+      <TimezoneSharing userId={userId} busy={signingOut} />
+
       <div className="setting-item">
         <div>
           <h3>Clock format</h3>
@@ -1570,6 +1617,10 @@ const displayedFriends = friends
                 </div>
               </div>
 
+              {typeof selectedGroup.id === 'string' && (
+                <GroupSharing key={selectedGroup.id} groupId={selectedGroup.id} />
+              )}
+
               <div className="group-members-heading">
                 <div>
                   <h2>Members</h2>
@@ -1666,6 +1717,8 @@ const displayedFriends = friends
                   + Create a group
                 </button>
               </div>
+
+              <GroupSharing userId={userId} inviteToken={groupInviteToken} onDismissInvite={clearGroupInvite} />
 
               {groups.length === 0 ? (
                 <div className="groups-empty">
@@ -2238,6 +2291,7 @@ const displayedFriends = friends
                   if (!friends.some(friend => friend.id === row.id)) {
                     applyFriendChange(null, mapFriend(row))
                   }
+                  setTimezonesVersion(current => current + 1)
                 }}
               />
             ) : (

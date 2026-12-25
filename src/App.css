@@ -1799,3 +1799,36 @@ button {
   opacity: 0.55;
   cursor: default;
 }
+
+.setting-item > .account-timezone-controls {
+  display: grid;
+  gap: 7px;
+  flex: 0 1 220px;
+}
+
+.setting-item .account-timezone-controls select {
+  width: 100%;
+  max-width: 100%;
+}
+
+.account-timezone-controls p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.account-timezone-opt-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.setting-item .account-timezone-opt-in input {
+  width: auto;
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .setting-item > .account-timezone-controls {
+    flex: auto;
+  }
+}

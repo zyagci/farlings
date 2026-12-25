@@ -1,16 +1,29 @@
-# React + Vite
+# farlings
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A React and Vite app for keeping up with friends across time zones. Supabase handles authentication and account data.
 
-Currently, two official plugins are available:
+## Local setup
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Use Node.js 24. Copy `.env.example` to `.env.local` and set:
 
-## React Compiler
+- `VITE_SUPABASE_URL` to your Supabase project URL.
+- `VITE_SUPABASE_ANON_KEY` to your Supabase publishable key or legacy anon key.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Vite exposes these values to the browser. Keep Supabase secret and service-role keys out of Vite environment variables. Supabase Row Level Security controls access to account data.
 
-## Expanding the ESLint configuration
+```sh
+npm ci
+npm run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Run `npm run lint`, `node --test`, and `npm run build` to verify changes.
+
+## Vercel deployment
+
+1. Import the farlings repository in Vercel. Select the **Vite** framework preset and **Node.js 24.x**. The build command is `npm run build` and the output directory is `dist`.
+2. Add both variables from `.env.example` to the Production environment. Configure Preview separately if you want preview builds to connect to Supabase.
+3. Verify the target Supabase project has the original app schema, RLS policies, and the functions in `sql/save-owned-group.sql`, `sql/friend-requests.sql`, `sql/shared-groups.sql`, `sql/group-invite-links.sql`, `sql/group-membership-management.sql`, `sql/group-invitation-management.sql`, and `sql/profile-timezone-sharing.sql`. Apply a script only if its changes are missing. The SQL files are incremental and assume the original schema exists.
+4. Deploy, then set **Supabase → Authentication → URL Configuration → Site URL** to the production URL. Add any exact additional auth redirect URLs you use. Redeploy if you change the Vercel environment variables.
+5. On the production URL, check sign-in, refresh, log out, and both invitation flows with test accounts. Copy friend invite links from the production URL so recipients can open them.
+
+See the [Vercel Vite guide](https://vercel.com/docs/frameworks/frontend/vite) and [Supabase redirect URL guide](https://supabase.com/docs/guides/auth/redirect-urls).

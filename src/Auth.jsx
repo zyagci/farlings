@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { supabase } from './supabaseClient'
 import './Auth.css'
+import { accountTimezones, deviceTimezone } from './accountTimezone'
 
 export default function Auth() {
   const [mode, setMode] = useState('signup')
@@ -12,6 +13,7 @@ export default function Auth() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const [username, setUsername] = useState('')
+  const [timezone, setTimezone] = useState(deviceTimezone)
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -36,6 +38,7 @@ export default function Auth() {
           password,
           options: {
             data: {
+              timezone,
               data: {
                 display_name: displayName.trim(),
                 username: username.trim(),
@@ -131,6 +134,18 @@ export default function Auth() {
               required
             />
           </label>
+
+          {mode === 'signup' && (
+            <label>
+              Your time zone
+              <select value={timezone} onChange={event => setTimezone(event.target.value)} required>
+                {!accountTimezones.includes(timezone) && <option value={timezone}>{timezone}</option>}
+                {accountTimezones.map(zone => (
+                  <option key={zone} value={zone}>{zone.replaceAll('_', ' ')}</option>
+                ))}
+              </select>
+            </label>
+          )}
 
           {error && <p className="auth-error">{error}</p>}
           {message && <p className="auth-message">{message}</p>}

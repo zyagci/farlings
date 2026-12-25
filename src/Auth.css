@@ -58,7 +58,8 @@
   font-size: 13px;
 }
 
-.auth-card input {
+.auth-card input,
+.auth-card select {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
