@@ -2,27 +2,39 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
 
 export default function FriendRequests({
-  userId, ownUsername, inviterUsername, onInviteHandled, busy, setBusy, onAccept,
+  userId, ownUsername, friendInvite, onInviteHandled, busy, setBusy, onAccept,
 }) {
   const [username, setUsername] = useState('')
-  const [requestSent, setRequestSent] = useState(false)
+  const [inviteLink, setInviteLink] = useState('')
   const [copyState, setCopyState] = useState('')
-  const inviteLink = ownUsername
-    ? `${window.location.origin}${window.location.pathname}?friendInvite=${encodeURIComponent(ownUsername)}`
+  const [inviteRequestId, setInviteRequestId] = useState(null)
+  const [inviteError, setInviteError] = useState('')
+  const inviteToken = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(friendInvite)
+    ? friendInvite
     : ''
+  const legacyInvite = friendInvite && !inviteToken
 
-  async function copyInviteLink() {
-    try {
-      await navigator.clipboard.writeText(inviteLink)
-      setCopyState('copied')
-    } catch {
-      setCopyState('manual')
-    }
+  function copyInviteLink() {
+    run(async () => {
+      const { data, error } = await supabase.rpc('create_friend_invite_link')
+      if (error) throw error
+      const url = new URL(window.location.pathname, window.location.origin)
+      url.searchParams.set('friendInvite', data)
+      setInviteLink(url.href)
+      try {
+        await navigator.clipboard.writeText(url.href)
+        setCopyState('copied')
+      } catch {
+        setCopyState('manual')
+      }
+    })
   }
+
   const [requests, setRequests] = useState(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState(false)
+  const [refreshVersion, setRefreshVersion] = useState(0)
   const loadRequests = useCallback(async (signal) => {
     const query = supabase.from('friend_requests').select(
       'id, sender_id, sender:profiles!friend_requests_sender_id_fkey(username), recipient:profiles!friend_requests_recipient_id_fkey(username)'
@@ -37,10 +49,21 @@ export default function FriendRequests({
   useEffect(() => {
     if (busy) return
     let controller
-    function refresh() {
+    async function refresh() {
       controller?.abort()
       controller = new AbortController()
-      void loadRequests(controller.signal)
+      const { signal } = controller
+      if (inviteToken) {
+        const { data, error } = await supabase.rpc('claim_friend_invite_link', {
+          p_token: inviteToken,
+        }).abortSignal(signal)
+        if (signal.aborted) return
+        setInviteRequestId(data)
+        setInviteError(error ? (error.code === 'P0001'
+          ? error.message
+          : 'Could not open the invite. Try refreshing requests.') : '')
+      }
+      await loadRequests(signal)
     }
     refresh()
     window.addEventListener('focus', refresh)
@@ -48,7 +71,7 @@ export default function FriendRequests({
       controller.abort()
       window.removeEventListener('focus', refresh)
     }
-  }, [busy, loadRequests])
+  }, [busy, inviteToken, loadRequests, refreshVersion])
 
   async function run(action) {
     if (busy) return
@@ -70,7 +93,6 @@ export default function FriendRequests({
       const { error } = await supabase.rpc('send_friend_request', { p_username: username })
       if (error) throw error
       setUsername('')
-      setRequestSent(true)
       setMessage('Friend request sent.')
     })
   }
@@ -86,28 +108,18 @@ export default function FriendRequests({
         if (!data?.[0]) throw new Error('Missing accepted friend')
         onAccept(data[0])
       }
-      const request = requests.find(request => request.id === id)
-      if (request.sender?.username === inviterUsername) onInviteHandled()
+      if (id === inviteRequestId) onInviteHandled()
       setRequests(current => current.filter(request => request.id !== id))
       setMessage(accept ? 'Friend request accepted.' : 'Friend request declined.')
     })
   }
 
-  const hasInviteRequest = requests?.some(request =>
-    request.sender_id !== userId && request.sender?.username === inviterUsername
-  )
-  const canShareInvite = requestSent || requests?.some(request => request.sender_id === userId)
-
   return (
     <section className="friend-request-panel">
-      {inviterUsername && (
-        <p>
-          {hasInviteRequest
-            ? <>@{inviterUsername} invited you. You can accept their request below.</>
-            : requests && !loadError
-              ? <>There’s no pending request from @{inviterUsername}. If you’re still waiting to connect, ask them to send a request to your username.</>
-              : <>Checking for a request from @{inviterUsername}.</>}
-        </p>
+      {legacyInvite && <p>This older link can’t create a request. Ask your friend for a new invite link.</p>}
+      {inviteToken && inviteError && <p className="profile-error" role="alert">{inviteError}</p>}
+      {inviteToken && !inviteError && requests && !loadError && !requests.some(request => request.id === inviteRequestId) && (
+        <p>There’s no pending request to accept for this link.</p>
       )}
       <h3>Pending requests</h3>
       {loadError && <p className="profile-error" role="alert">Could not load pending requests. Try refreshing.</p>}
@@ -127,7 +139,7 @@ export default function FriendRequests({
           </div>
         )
       })}
-      <button type="button" className="cancel-button" disabled={busy} onClick={() => run(loadRequests)}>
+      <button type="button" className="cancel-button" disabled={busy} onClick={() => setRefreshVersion(version => version + 1)}>
         Refresh requests
       </button>
       <form onSubmit={send}>
@@ -147,12 +159,12 @@ export default function FriendRequests({
           <button type="submit" className="save-button" disabled={busy || !username.trim()}>Send request</button>
         </div>
       </form>
-      {inviteLink && canShareInvite && (
+      {ownUsername && (
         <div className="friend-request-row">
-          <button type="button" className="cancel-button" onClick={copyInviteLink}>
+          <button type="button" className="cancel-button" disabled={busy} onClick={copyInviteLink}>
             Copy invite link
           </button>
-          {copyState === 'copied' && <p className="profile-message" role="status">Link copied.</p>}
+          {copyState === 'copied' && <p className="profile-message" role="status">Link copied. One friend can use it within 7 days.</p>}
           {copyState === 'manual' && (
             <label>
               Copy this link

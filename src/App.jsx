@@ -426,13 +426,12 @@ const [selectedGroupId, setSelectedGroupId] = useState(() => {
   return saved ? JSON.parse(saved) : null
 })
 
-  const [inviterUsername, setInviterUsername] = useState(() => {
-    const value = new URLSearchParams(window.location.search).get('friendInvite') || ''
-    return /^[a-z0-9_]{3,20}$/.test(value) ? value : ''
+  const [friendInvite, setFriendInvite] = useState(() => {
+    return new URLSearchParams(window.location.search).get('friendInvite') || ''
   })
-  const [isModalOpen, setIsModalOpen] = useState(Boolean(inviterUsername))
+  const [isModalOpen, setIsModalOpen] = useState(Boolean(friendInvite))
   const [friendBusy, setFriendBusy] = useState(false)
-  const [showFriendRequests, setShowFriendRequests] = useState(Boolean(inviterUsername))
+  const [showFriendRequests, setShowFriendRequests] = useState(Boolean(friendInvite))
   const [editingFriend, setEditingFriend] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const locationChoices = useMemo(
@@ -732,11 +731,11 @@ function getUpcomingDates() {
   }
 
   function clearFriendInvite() {
-    if (!inviterUsername) return
+    if (!friendInvite) return
     const url = new URL(window.location.href)
     url.searchParams.delete('friendInvite')
     window.history.replaceState(window.history.state, '', url)
-    setInviterUsername('')
+    setFriendInvite('')
   }
 
   function closeModal() {
@@ -2331,7 +2330,7 @@ const displayedFriends = friends
               <FriendRequests
                 userId={userId}
                 ownUsername={userProfile?.username}
-                inviterUsername={inviterUsername}
+                friendInvite={friendInvite}
                 onInviteHandled={clearFriendInvite}
                 busy={friendBusy}
                 setBusy={setFriendBusy}
