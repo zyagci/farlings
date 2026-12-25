@@ -123,6 +123,10 @@
 }
 
 .profile {
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
   width: 36px;
   height: 36px;
   border-radius: 50%;
@@ -131,6 +135,44 @@
   place-items: center;
   font-weight: 600;
   color: #49382F;
+}
+
+.profile-menu {
+  position: relative;
+}
+
+.profile-menu-options {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  padding: 4px;
+  border: 1px solid #E8DED3;
+  border-radius: 8px;
+  background: #FFFDF9;
+  box-shadow: 0 4px 12px #49382F1A;
+}
+
+.profile-logout {
+  border: 0;
+  border-radius: 5px;
+  padding: 7px 12px;
+  background: transparent;
+  color: #B84A42;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.profile-logout:hover,
+.profile-logout:focus-visible {
+  background: #F8E9E4;
+}
+
+.profile-logout[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .welcome {
@@ -1705,4 +1747,55 @@ button {
     grid-template-columns: 1fr;
     gap: 18px;
   }
+}
+
+.friend-dialog-switch {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid #E8DED3;
+}
+
+.friend-dialog-switch button {
+  padding: 0 0 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #76675C;
+  font: inherit;
+  cursor: pointer;
+}
+
+.friend-dialog-switch button[aria-pressed="true"] {
+  border-bottom-color: #D98560;
+  color: #49382F;
+  font-weight: 600;
+}
+
+.friend-request-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.friend-request-actions,
+.friend-request-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.friend-request-actions {
+  justify-content: flex-end;
+}
+
+.friend-request-row {
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid #E8DED3;
+}
+
+.friend-request-panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }

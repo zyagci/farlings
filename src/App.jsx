@@ -1,9 +1,13 @@
+import {
+  changeFriends, changeMemberships, deleteFriend, mapFriend, mapFriendDate, saveFriend, snapshot,
+} from './friendChanges'
 import { supabase } from './supabaseClient'
 import { useState, useEffect } from 'react'
 import cityTimezones from 'city-timezones'
 import moment from 'moment-timezone'
 import './App.css'
 import Auth from './Auth'
+import FriendRequests from './FriendRequests'
 
 const initialFriends = [
   {
@@ -180,6 +184,25 @@ function Account({ userId }) {
   const [profileMessage, setProfileMessage] = useState('')
   const [profileError, setProfileError] = useState('')
   const [profileSaving, setProfileSaving] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState('')
+
+  async function handleSignOut() {
+    if (signingOut || profileSaving || friendBusy) return
+    setSignOutError('')
+    setSigningOut(true)
+
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' })
+      if (error) throw error
+    } catch {
+      setSignOutError('Could not sign out. Please try again.')
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
 
   // The old clockthatgang friends/groups have no owner. Never infer one
   // from the current login or write account data back to those keys.
@@ -230,30 +253,12 @@ function Account({ userId }) {
           .eq('owner_id', userId)
           .eq('friend_notes.owner_id', userId)
           .eq('friend_dates.owner_id', userId)
+          .order('created_at', { ascending: true })
 
         if (cancelled) return
         if (friendsError) throw friendsError
 
-        const loadedFriends = savedFriends.map(friend => ({
-          id: friend.id,
-          legacyId: friend.legacy_id,
-          name: friend.name,
-          city: friend.city,
-          country: friend.country,
-          timezone: friend.timezone,
-          color: friend.color,
-          isFavorite: friend.is_favorite,
-          notes: friend.friend_notes?.[0]?.content || '',
-          dates: (friend.friend_dates || []).map(date => ({
-            id: date.id,
-            legacyId: date.legacy_id,
-            title: date.title,
-            date: date.date,
-            time: date.time,
-            recurring: date.recurring,
-            isBirthday: date.is_birthday,
-          })),
-        }))
+        const loadedFriends = savedFriends.map(mapFriend)
 
         const { data: savedGroups, error: groupsError } = await supabase
           .from('groups')
@@ -282,17 +287,17 @@ function Account({ userId }) {
         }))
 
         const remote = { friends: [...initialFriends, ...loadedFriends], groups: loadedGroups }
-        const snapshot = JSON.stringify(remote)
+        const baseline = snapshot(remote)
         const rawDraft = localStorage.getItem(draftKey)
         let draft = rawDraft && JSON.parse(rawDraft)
         // Keep conflicting edits recoverable without hiding newer server data.
-        if (draft && draft.baseline !== snapshot) {
+        if (draft && snapshot(JSON.parse(draft.baseline)) !== baseline) {
           localStorage.setItem(draftKey + ':backup:' + crypto.randomUUID(), rawDraft)
           localStorage.removeItem(draftKey)
           draft = null
         }
         const data = draft ?? remote
-        setLoaded({ baseline: snapshot, data })
+        setLoaded({ baseline, data, previous: draft?.baseline })
         setFriends(data.friends)
         setGroups(data.groups)
       } catch (error) {
@@ -309,10 +314,11 @@ function Account({ userId }) {
   }, [userId, draftKey])
 
   useEffect(() => {
-    if (!loaded || (friends === loaded.data.friends && groups === loaded.data.groups)) return
+    if (!loaded || (friends === loaded.data?.friends && groups === loaded.data?.groups)) return
     const { baseline } = loaded
-    if (JSON.stringify({ friends, groups }) === baseline) {
-      if (JSON.parse(localStorage.getItem(draftKey))?.baseline === baseline) {
+    if (snapshot({ friends, groups }) === baseline) {
+      const stored = JSON.parse(localStorage.getItem(draftKey))
+      if (stored && (stored.baseline === baseline || stored.baseline === loaded.previous)) {
         localStorage.removeItem(draftKey)
       }
       return
@@ -343,13 +349,21 @@ const [selectedGroupId, setSelectedGroupId] = useState(() => {
   return saved ? JSON.parse(saved) : null
 })
 
-  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [inviterUsername, setInviterUsername] = useState(() => {
+    const value = new URLSearchParams(window.location.search).get('friendInvite') || ''
+    return /^[a-z0-9_]{3,20}$/.test(value) ? value : ''
+  })
+  const [isModalOpen, setIsModalOpen] = useState(Boolean(inviterUsername))
+  const [friendBusy, setFriendBusy] = useState(false)
+  const [showFriendRequests, setShowFriendRequests] = useState(Boolean(inviterUsername))
   const [editingFriend, setEditingFriend] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const [formError, setFormError] = useState('')
 
   const [isGroupModalOpen, setIsGroupModalOpen] = useState(false)
   const [editingGroup, setEditingGroup] = useState(null)
+  const [newGroupId, setNewGroupId] = useState(null)
+  const [groupError, setGroupError] = useState('')
   const [groupForm, setGroupForm] = useState(emptyGroupForm)
 
   const [searchQuery, setSearchQuery] = useState('')
@@ -631,6 +645,7 @@ function handleCityLookup() {
   setFormError('')
 }
   function openAddModal() {
+    if (friendBusy) return
     setEditingFriend(null)
     setForm(emptyForm)
     setFormError('')
@@ -650,15 +665,44 @@ function handleCityLookup() {
     setIsModalOpen(true)
   }
 
+  function clearFriendInvite() {
+    if (!inviterUsername) return
+    const url = new URL(window.location.href)
+    url.searchParams.delete('friendInvite')
+    window.history.replaceState(window.history.state, '', url)
+    setInviterUsername('')
+  }
+
   function closeModal() {
+    clearFriendInvite()
+    setShowFriendRequests(false)
     setIsModalOpen(false)
     setEditingFriend(null)
     setForm(emptyForm)
     setFormError('')
   }
 
-  function handleSubmit(event) {
+  function applyFriendChange(id, saved) {
+    setFriends(current => changeFriends(current, id, saved))
+    setGroups(current => changeMemberships(current, id, saved))
+    if (id != null) {
+      setSelectedFriendId(current => current === id ? saved?.id ?? null : current)
+    }
+    setLoaded(current => {
+      const remote = JSON.parse(current.baseline)
+      return {
+        previous: current.baseline,
+        baseline: snapshot({
+          friends: changeFriends(remote.friends, id, saved),
+          groups: changeMemberships(remote.groups, id, saved),
+        }),
+      }
+    })
+  }
+
+  async function handleSubmit(event) {
     event.preventDefault()
+    if (friendBusy) return
     setFormError('')
 
     const cleanedForm = {
@@ -688,59 +732,100 @@ function handleCityLookup() {
       return
     }
 
-    if (editingFriend) {
-      setFriends(current =>
-        current.map(friend =>
-          friend.id === editingFriend.id
-            ? { ...friend, ...cleanedForm }
-            : friend
-        )
-      )
-    } else {
-      setFriends(current => [
-        ...current,
-        {
-          id: Date.now(),
-          ...cleanedForm,
-          notes: '',
-        },
-      ])
+    if (editingFriend?.isYou) {
+      // The self clock has no friends row.
+      updateFriend(editingFriend.id, cleanedForm)
+      closeModal()
+      return
     }
 
-    closeModal()
+    setFriendBusy(true)
+    try {
+      const saved = await saveFriend(supabase, userId, editingFriend, cleanedForm)
+      applyFriendChange(editingFriend?.id, saved)
+      closeModal()
+    } catch {
+      setFormError('Could not confirm the save. Refresh to check before retrying.')
+    } finally {
+      setFriendBusy(false)
+    }
   }
 
-  function removeFriend(friend) {
+  async function removeFriend(friend) {
+    if (friendBusy || friend.isYou) return
     const confirmed = window.confirm(
-      `Are you sure you want to remove ${friend.name}?`
+      `Remove ${friend.name}? This permanently deletes their private notes and dates and removes them from all groups.`
     )
-
     if (!confirmed) return
 
-    setFriends(current =>
-      current.filter(item => item.id !== friend.id)
-    )
-
-    setGroups(current =>
-      current.map(group => ({
-        ...group,
-        memberIds: group.memberIds.filter(
-          id => id !== friend.id
-        ),
-      }))
-    )
-
-    setSelectedFriendId(null)
+    setFriendBusy(true)
+    try {
+      await deleteFriend(supabase, userId, friend.id)
+      applyFriendChange(friend.id, null)
+    } catch {
+      window.alert('Could not confirm removal. Refresh to check before retrying.')
+    } finally {
+      setFriendBusy(false)
+    }
   }
-  function toggleFavorite(id) {
-  setFriends(current =>
-    current.map(friend =>
-      friend.id === id
-        ? { ...friend, isFavorite: !friend.isFavorite }
-        : friend
-    )
-  )
-}
+
+  async function toggleFavorite(friend) {
+    if (friendBusy || friend.isYou) return
+    const isFavorite = !friend.isFavorite
+
+    // Friends created before Supabase editing may still exist only in the draft.
+    if (typeof friend.id !== 'string') {
+      updateFriend(friend.id, { isFavorite })
+      return
+    }
+
+    setFriendBusy(true)
+    try {
+      const saved = await saveFriend(supabase, userId, friend, { is_favorite: isFavorite })
+      updateFriend(friend.id, { isFavorite: saved.isFavorite })
+      updateSavedFriend(friend.id, { isFavorite: saved.isFavorite })
+    } catch {
+      window.alert('Could not confirm the favorite change. Refresh to check before retrying.')
+    } finally {
+      setFriendBusy(false)
+    }
+  }
+
+  function updateSavedFriend(id, updates) {
+    setLoaded(current => {
+      const remote = JSON.parse(current.baseline)
+      return {
+        ...current,
+        previous: current.baseline,
+        baseline: snapshot({
+          ...remote,
+          friends: remote.friends.map(friend =>
+            friend.id === id ? { ...friend, ...updates } : friend
+          ),
+        }),
+      }
+    })
+  }
+
+  async function savePrivateNote(friend) {
+    if (friendBusy || typeof friend.id !== 'string') return
+    const notes = friend.notes || ''
+    setFriendBusy(true)
+    try {
+      const { error } = await supabase.from('friend_notes').upsert({
+        owner_id: userId,
+        friend_id: friend.id,
+        content: notes,
+      }, { onConflict: 'owner_id,friend_id' })
+      if (error) throw error
+      updateSavedFriend(friend.id, { notes })
+    } catch {
+      window.alert('Could not confirm the note was saved. Your draft is still on this device.')
+    } finally {
+      setFriendBusy(false)
+    }
+  }
+
   function updateFriend(friendId, updates) {
     setFriends(current =>
       current.map(friend =>
@@ -751,49 +836,97 @@ function handleCityLookup() {
     )
   }
 
-  function addFriendDate(friendId) {
-    if (!dateForm.title.trim() || !dateForm.date) return
+  async function addFriendDate(friendId) {
+    if (friendBusy || !dateForm.title.trim() || !dateForm.date) return
 
-    const newDate = {
-      id: crypto.randomUUID(),
+    const details = {
       title: dateForm.title.trim(),
       date: dateForm.date,
-      time: dateForm.time,
+      time: dateForm.time || null,
       recurring: dateForm.recurring,
       isBirthday: dateForm.isBirthday,
-
     }
 
-    updateFriend(friendId, {
-      dates: [...(selectedFriend.dates || []), newDate],
-    })
+    setFriendBusy(true)
+    try {
+      let newDate
+      if (typeof friendId === 'string') {
+        const { data, error } = await supabase.from('friend_dates').insert({
+          owner_id: userId,
+          friend_id: friendId,
+          title: details.title,
+          date: details.date,
+          time: details.time,
+          recurring: details.recurring,
+          is_birthday: details.isBirthday,
+        }).select('id, legacy_id, title, date, time, recurring, is_birthday').single()
+        if (error) throw error
+        newDate = mapFriendDate(data)
+        updateSavedFriend(friendId, { dates: [...getSavedDates(friendId), newDate] })
+      } else {
+        newDate = { id: crypto.randomUUID(), ...details }
+      }
 
-    setDateForm({
-      title: '',
-      date: '',
-      time: '00:00',
-      recurring: true,
-      isBirthday: false,
-    })
+      updateFriend(friendId, { dates: [...(selectedFriend.dates || []), newDate] })
+      setDateForm(current => current === dateForm ? {
+        title: '',
+        date: '',
+        time: '00:00',
+        recurring: true,
+        isBirthday: false,
+      } : current)
+    } catch {
+      window.alert('Could not confirm the date was added. Refresh to check before retrying.')
+    } finally {
+      setFriendBusy(false)
+    }
   }
 
-  function removeFriendDate(friendId, dateId) {
-    updateFriend(friendId, {
-      dates: (selectedFriend.dates || []).filter(
-        date => date.id !== dateId
-      ),
-    })
+  function getSavedDates(friendId) {
+    return JSON.parse(loaded.baseline).friends.find(friend => friend.id === friendId)?.dates || []
+  }
+
+  async function removeFriendDate(friendId, dateId) {
+    if (friendBusy) return
+    const savedDates = getSavedDates(friendId)
+    const isSaved = savedDates.some(date => date.id === dateId)
+    if (isSaved && !window.confirm('Permanently remove this important date?')) return
+
+    setFriendBusy(true)
+    try {
+      if (isSaved) {
+        const { error } = await supabase.from('friend_dates').delete()
+          .eq('owner_id', userId).eq('friend_id', friendId).eq('id', dateId)
+          .select('id').single()
+        if (error) throw error
+        updateSavedFriend(friendId, { dates: savedDates.filter(date => date.id !== dateId) })
+      }
+      updateFriend(friendId, {
+        dates: (selectedFriend.dates || []).filter(date => date.id !== dateId),
+      })
+      setSelectedDate(current => current?.id === dateId ? null : current)
+    } catch {
+      window.alert('Could not confirm the date was removed. Refresh to check before retrying.')
+    } finally {
+      setFriendBusy(false)
+    }
   }
 
   // GROUP FUNCTIONS
 
   function openCreateGroup() {
+    if (friendBusy) return
+    setNewGroupId(crypto.randomUUID())
+    setGroupError('')
     setEditingGroup(null)
     setGroupForm(emptyGroupForm)
     setIsGroupModalOpen(true)
   }
 
   function openEditGroup(group) {
+    if (friendBusy) return
+    setNewGroupId(typeof group.id === 'string' ? null : crypto.randomUUID())
+    setGroupError('')
     setEditingGroup(group)
     setGroupForm({
       name: group.name,
@@ -818,52 +951,81 @@ function handleCityLookup() {
     }))
   }
 
-  function saveGroup(event) {
-    event.preventDefault()
-
-    const name = groupForm.name.trim()
-
-    if (!name) return
-
-    if (editingGroup) {
-      setGroups(current =>
-        current.map(group =>
-          group.id === editingGroup.id
-            ? {
-                ...group,
-                name,
-                description: groupForm.description.trim(),
-                memberIds: groupForm.memberIds,
-              }
-            : group
-        )
-      )
-    } else {
-      const newGroup = {
-        id: Date.now(),
-        name,
-        description: groupForm.description.trim(),
-        memberIds: groupForm.memberIds,
-      }
-
-      setGroups(current => [...current, newGroup])
+  function applyGroupChange(previousId, saved, remoteGroup = saved) {
+    function changeGroups(items, replacement) {
+      if (!replacement) return items.filter(group => group.id !== previousId)
+      if (!items.some(group => group.id === previousId)) return [...items, replacement]
+      return items.map(group => group.id === previousId ? replacement : group)
     }
 
-    closeGroupModal()
+    setGroups(current => changeGroups(current, saved))
+    setSelectedGroupId(current => current != null && current === previousId
+      ? saved?.id ?? null : current)
+    setLoaded(current => {
+      const remote = JSON.parse(current.baseline)
+      return {
+        previous: current.baseline,
+        baseline: snapshot({ ...remote, groups: changeGroups(remote.groups, remoteGroup) }),
+      }
+    })
   }
 
-  function deleteGroup(group) {
-    const confirmed = window.confirm(
-      `Delete the group "${group.name}"?`
-    )
+  async function saveGroup(event) {
+    event.preventDefault()
+    const name = groupForm.name.trim()
+    if (friendBusy || !name) return
 
-    if (!confirmed) return
+    const previousId = editingGroup?.id
+    const create = typeof previousId !== 'string'
+    const id = create ? newGroupId : previousId
+    const description = groupForm.description.trim()
+    const memberIds = groupForm.memberIds
+    const selfId = initialFriends[0].id
+    const friendIds = memberIds.filter(memberId => typeof memberId === 'string')
+    const includeSelf = memberIds.includes(selfId)
 
-    setGroups(current =>
-      current.filter(item => item.id !== group.id)
-    )
+    setGroupError('')
+    setFriendBusy(true)
+    try {
+      const { error } = await supabase.rpc('save_owned_group', {
+        p_group_id: id,
+        p_create: create,
+        p_name: name,
+        p_description: description,
+        p_friend_ids: friendIds,
+        p_include_self: includeSelf,
+      })
+      if (error) throw error
 
-    setSelectedGroupId(null)
+      const saved = { id, legacyId: create ? null : editingGroup.legacyId, name, description, memberIds }
+      applyGroupChange(previousId, saved, {
+        ...saved,
+        memberIds: includeSelf ? [...friendIds, selfId] : friendIds,
+      })
+      closeGroupModal()
+    } catch {
+      setGroupError('Could not confirm the group save. Your changes are still here.')
+    } finally {
+      setFriendBusy(false)
+    }
+  }
+
+  async function deleteGroup(group) {
+    if (friendBusy || !window.confirm(`Permanently delete the group "${group.name}"?`)) return
+
+    setFriendBusy(true)
+    try {
+      if (typeof group.id === 'string') {
+        const { error } = await supabase.from('groups').delete()
+          .eq('owner_id', userId).eq('id', group.id).select('id').single()
+        if (error) throw error
+      }
+      applyGroupChange(group.id, null)
+    } catch {
+      window.alert('Could not confirm group removal. Refresh to check before retrying.')
+    } finally {
+      setFriendBusy(false)
+    }
   }
 
   function openHome() {
@@ -944,7 +1106,7 @@ const displayedFriends = friends
     }
 
     if (sortOrder === 'recent') {
-      return b.id - a.id
+      return friends.indexOf(b) - friends.indexOf(a)
     }
 
     return 0
@@ -953,8 +1115,24 @@ const displayedFriends = friends
     return <div className="auth-page">Loading farlings...</div>
   }
 
+  const signOutControls = (
+    <>
+      <button type="button" onClick={handleSignOut} disabled={signingOut || profileSaving || friendBusy}>
+        {signingOut ? 'Signing out…' : 'Sign out'}
+      </button>
+      {signOutError && <p className="profile-error" role="alert">{signOutError}</p>}
+    </>
+  )
+
   if (dataError) {
-    return <div className="auth-page">{dataError}</div>
+    return (
+      <div className="auth-page">
+        <div>
+          <p>{dataError}</p>
+          <div className="profile-save">{signOutControls}</div>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -1057,8 +1235,41 @@ const displayedFriends = friends
             year: 'numeric',
           }).format(currentTime)}
         </span>
-        <div className="profile">Z</div>
+        <div
+          className="profile-menu"
+          onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setProfileMenuOpen(false)
+          }}
+          onKeyDown={event => {
+            if (event.key === 'Escape' && profileMenuOpen) {
+              setProfileMenuOpen(false)
+              event.currentTarget.querySelector('button').focus()
+            }
+          }}
+        >
+          <button
+            type="button"
+            className="profile"
+            onClick={() => setProfileMenuOpen(open => !open)}
+            aria-label="Account options"
+            aria-expanded={profileMenuOpen}
+            aria-controls="profile-options"
+          >
+            Z
+          </button>
+          <div id="profile-options" className="profile-menu-options" hidden={!profileMenuOpen}>
+            <button
+              type="button"
+              className="profile-logout"
+              onClick={handleSignOut}
+              aria-disabled={signingOut || profileSaving || friendBusy}
+            >
+              {signingOut ? 'Logging out…' : 'Log out'}
+            </button>
+          </div>
+        </div>
       </header>
+        {signOutError && <p className="profile-error" role="alert">{signOutError}</p>}
 
         {activePage === 'settings' ? (
   <section className="settings-page">
@@ -1141,7 +1352,7 @@ const displayedFriends = friends
     </div>
 
     <div className="profile-save">
-      <button onClick={handleProfileSave} disabled={profileSaving}>
+      <button onClick={handleProfileSave} disabled={profileSaving || signingOut}>
         {profileSaving ? 'Saving...' : 'Save changes'}
       </button>
       {profileError && <p className="profile-error">{profileError}</p>}
@@ -1217,10 +1428,11 @@ const displayedFriends = friends
               <div className="friend-card-actions">
                   {!friend.isYou && (
                     <button
+                      disabled={friendBusy}
                       className={`favorite-button ${friend.isFavorite ? 'is-favorite' : ''}`}
                       onClick={event => {
                         event.stopPropagation()
-                        toggleFavorite(friend.id)
+                        toggleFavorite(friend)
                       }}
                       aria-label={friend.isFavorite ? 'Remove favorite' : 'Add favorite'}
                       aria-pressed={!!friend.isFavorite}
@@ -1408,10 +1620,11 @@ const displayedFriends = friends
                       <div className="friend-card-actions">
                         {!friend.isYou && (
                           <button
+                            disabled={friendBusy}
                             className={`favorite-button ${friend.isFavorite ? 'is-favorite' : ''}`}
                             onClick={event => {
                               event.stopPropagation()
-                              toggleFavorite(friend.id)
+                              toggleFavorite(friend)
                             }}
                             aria-label={friend.isFavorite ? 'Remove favorite' : 'Add favorite'}
                             aria-pressed={!!friend.isFavorite}
@@ -1544,6 +1757,7 @@ const displayedFriends = friends
             <div className="profile-actions">
               <button
                 className="profile-edit-button"
+                disabled={friendBusy}
                 onClick={() => openEditModal(selectedFriend)}
               >
                 Edit details
@@ -1552,6 +1766,7 @@ const displayedFriends = friends
               {!selectedFriend.isYou && (
                 <button
                   className="profile-remove-button"
+                  disabled={friendBusy}
                   onClick={() => removeFriend(selectedFriend)}
                 >
                   Remove friend
@@ -1574,6 +1789,18 @@ const displayedFriends = friends
                   }
                   placeholder="Write something you want to remember..."
                 />
+                {typeof selectedFriend.id === 'string' && (
+                  <button
+                    type="button"
+                    className="profile-edit-button"
+                    disabled={friendBusy || (selectedFriend.notes || '') === (
+                      JSON.parse(loaded.baseline).friends.find(friend => friend.id === selectedFriend.id)?.notes || ''
+                    )}
+                    onClick={() => savePrivateNote(selectedFriend)}
+                  >
+                    Save note
+                  </button>
+                )}
               </section>
 
               <section className="profile-section">
@@ -1638,7 +1865,7 @@ const displayedFriends = friends
               Is this a birthday?
             </label>
 
-                  <button type="submit" className="save-button">
+                  <button type="submit" className="save-button" disabled={friendBusy}>
                     + Add date
                   </button>
                 </form>
@@ -1664,6 +1891,7 @@ const displayedFriends = friends
 
                         <button
                           type="button"
+                          disabled={friendBusy}
                           onClick={() =>
                             removeFriendDate(selectedFriend.id, date.id)
                           }
@@ -1749,10 +1977,11 @@ const displayedFriends = friends
             <div className="friend-card-actions">
               {!friend.isYou && (
                 <button
+                  disabled={friendBusy}
                   className={`favorite-button ${friend.isFavorite ? 'is-favorite' : ''}`}
                   onClick={event => {
                     event.stopPropagation()
-                    toggleFavorite(friend.id)
+                    toggleFavorite(friend)
                   }}
                   onKeyDown={event => event.stopPropagation()}
                   aria-label={friend.isFavorite ? 'Remove favorite' : 'Add favorite'}
@@ -1962,19 +2191,19 @@ const displayedFriends = friends
         <div
           className="modal-backdrop"
           onMouseDown={event => {
-            if (event.target === event.currentTarget) closeModal()
+            if (!friendBusy && event.target === event.currentTarget) closeModal()
           }}
         >
-          <div className="friend-modal">
+          <div className="friend-modal" inert={friendBusy}>
             <div className="modal-heading">
               <div>
                 <h2>
-                  {editingFriend ? 'Edit friend' : 'Add someone new'}
+                  {editingFriend ? 'Edit friend' : showFriendRequests ? 'Friend requests' : 'Add someone new'}
                 </h2>
                 <p>
                   {editingFriend
                     ? 'Update their details.'
-                    : 'A little closer, no matter the distance.'}
+                    : showFriendRequests ? 'Connect with someone on farlings.' : 'A little closer, no matter the distance.'}
                 </p>
               </div>
 
@@ -1987,6 +2216,31 @@ const displayedFriends = friends
               </button>
             </div>
 
+            {!editingFriend && (
+              <div className="friend-dialog-switch" aria-label="Add friend options" role="group">
+                <button type="button" aria-pressed={!showFriendRequests} onClick={() => setShowFriendRequests(false)}>
+                  Add manually
+                </button>
+                <button type="button" aria-pressed={showFriendRequests} onClick={() => setShowFriendRequests(true)}>
+                  Friend requests
+                </button>
+              </div>
+            )}
+            {showFriendRequests ? (
+              <FriendRequests
+                userId={userId}
+                ownUsername={userProfile?.username}
+                inviterUsername={inviterUsername}
+                onInviteSent={clearFriendInvite}
+                busy={friendBusy}
+                setBusy={setFriendBusy}
+                onAccept={row => {
+                  if (!friends.some(friend => friend.id === row.id)) {
+                    applyFriendChange(null, mapFriend(row))
+                  }
+                }}
+              />
+            ) : (
             <form onSubmit={handleSubmit}>
               <label>
                 Name
@@ -2071,10 +2325,11 @@ const displayedFriends = friends
                 </button>
 
                 <button type="submit" className="save-button">
-                  {editingFriend ? 'Save changes' : 'Add friend'}
+                  {friendBusy ? 'Saving…' : editingFriend ? 'Save changes' : 'Add friend'}
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>
       )}
@@ -2085,12 +2340,12 @@ const displayedFriends = friends
         <div
           className="modal-backdrop"
           onMouseDown={event => {
-            if (event.target === event.currentTarget) {
+            if (!friendBusy && event.target === event.currentTarget) {
               closeGroupModal()
             }
           }}
         >
-          <div className="friend-modal group-modal">
+          <div className="friend-modal group-modal" inert={friendBusy}>
             <div className="modal-heading">
               <div>
                 <h2>
@@ -2172,6 +2427,7 @@ const displayedFriends = friends
                 )}
               </div>
 
+              {groupError && <p className="form-error" role="alert">{groupError}</p>}
               <div className="modal-actions">
                 <button
                   type="button"
@@ -2182,7 +2438,7 @@ const displayedFriends = friends
                 </button>
 
                 <button type="submit" className="save-button">
-                  {editingGroup ? 'Save changes' : 'Create group'}
+                  {friendBusy ? 'Saving…' : editingGroup ? 'Save changes' : 'Create group'}
                 </button>
               </div>
             </form>
