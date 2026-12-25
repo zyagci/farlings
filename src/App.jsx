@@ -7,6 +7,7 @@ import cityTimezones from 'city-timezones'
 import moment from 'moment-timezone'
 import './App.css'
 import Auth from './Auth'
+import GoogleProfileSetup from './GoogleProfileSetup'
 import LocationSetup from './LocationSetup'
 import { readAccountTimezone } from './accountTimezone'
 import FriendRequests from './FriendRequests'
@@ -109,21 +110,20 @@ function App() {
   if (!user) return <Auth />
 
   const editing = editingLocationFor === user.id
-  if (editing || user.user_metadata?.location_setup_pending === true) {
-    return (
-      <LocationSetup
-        key={user.id}
-        user={user}
-        editing={editing}
-        onDone={updatedUser => {
-          setUser(updatedUser)
-          setEditingLocationFor(null)
-        }}
-      />
-    )
-  }
+  const content = editing || user.user_metadata?.location_setup_pending === true ? (
+    <LocationSetup
+      key={user.id}
+      user={user}
+      editing={editing}
+      onDone={updatedUser => {
+        setUser(updatedUser)
+        setEditingLocationFor(null)
+      }}
+    />
+  ) : <Account key={user.id} user={user} onEditLocation={() => setEditingLocationFor(user.id)} />
 
-  return <Account key={user.id} user={user} onEditLocation={() => setEditingLocationFor(user.id)} />
+  const googleUser = user.app_metadata?.provider === 'google' || user.app_metadata?.providers?.includes('google')
+  return googleUser ? <GoogleProfileSetup key={user.id} user={user}>{content}</GoogleProfileSetup> : content
 }
 
 function Account({ user, onEditLocation }) {

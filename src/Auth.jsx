@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { supabase } from './supabaseClient'
 import { deviceTimezone } from './accountTimezone'
+import { authRedirectUrl, useUsernameCheck } from './signupFields'
 import './Auth.css'
 
-const usernamePattern = /^[a-z0-9_]{3,20}$/
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function Auth() {
@@ -12,32 +12,30 @@ export default function Auth() {
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [username, setUsername] = useState('')
-  const [usernameCheck, setUsernameCheck] = useState(null)
   const [error, setError] = useState('')
   const [confirmationEmail, setConfirmationEmail] = useState('')
   const [loading, setLoading] = useState(false)
 
   const signingUp = mode === 'signup'
-  const validUsername = usernamePattern.test(username)
+  const usernameCheck = useUsernameCheck(username, signingUp)
   const validEmail = emailPattern.test(email.trim())
-  const usernameStatus = usernameCheck?.name === username ? usernameCheck.status : null
-  const canSignUp = displayName.trim() && usernameStatus === 'available' && validEmail && password.length >= 6
+  const canSignUp = displayName.trim() && usernameCheck.status === 'available' && validEmail && password.length >= 6
 
-  useEffect(() => {
-    if (!signingUp || !validUsername) return
-    const controller = new AbortController()
-    const timer = setTimeout(async () => {
-      const { data, error } = await supabase
-        .rpc('is_username_available', { candidate_username: username })
-        .abortSignal(controller.signal)
-      if (controller.signal.aborted) return
-      setUsernameCheck({ name: username, status: error ? 'error' : data ? 'available' : 'taken' })
-    }, 400)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
+  async function signInWithGoogle() {
+    if (loading) return
+    setError('')
+    setLoading(true)
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: authRedirectUrl() },
+      })
+      if (error) throw error
+    } catch {
+      setError('Could not start Google sign-in. Please try again.')
+      setLoading(false)
     }
-  }, [signingUp, username, validUsername])
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -52,28 +50,20 @@ export default function Auth() {
           .rpc('is_username_available', { candidate_username: username })
         if (checkError) throw checkError
         if (!available) {
-          setUsernameCheck({ name: username, status: 'taken' })
+          usernameCheck.markTaken()
           return
-        }
-
-        const redirect = new URL(window.location.href)
-        redirect.hash = ''
-        for (const key of [...redirect.searchParams.keys()]) {
-          if (key !== 'friendInvite' && key !== 'groupInvite') redirect.searchParams.delete(key)
         }
 
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: redirect.href,
+            emailRedirectTo: authRedirectUrl(),
             data: {
               timezone: deviceTimezone(),
               location_setup_pending: true,
-              data: {
-                display_name: displayName.trim(),
-                username,
-              },
+              display_name: displayName.trim(),
+              username,
             },
           },
         })
@@ -87,19 +77,15 @@ export default function Auth() {
         if (error) throw error
       }
     } catch (err) {
-      setError(err.message)
+      if (err.code === 'over_email_send_rate_limit') {
+        setError('The email sending limit has been reached. Check your inbox for an earlier confirmation link or try again later.')
+      } else {
+        setError(err.message)
+      }
     } finally {
       setLoading(false)
     }
   }
-
-  const usernameHint = !validUsername
-    ? 'Use 3–20 lowercase letters, numbers, or underscores.'
-    : {
-        available: 'Username available.',
-        taken: 'This username is taken.',
-        error: 'Could not check availability. Try editing the username.',
-      }[usernameStatus] ?? 'Checking availability…'
 
   return (
     <div className="auth-page">
@@ -122,6 +108,11 @@ export default function Auth() {
         ) : (
           <>
             <h2>{signingUp ? 'Create your account.' : 'Welcome back.'}</h2>
+            <button type="button" className="auth-google-button auth-google-primary"
+              disabled={loading} onClick={signInWithGoogle}>
+              Continue with Google
+            </button>
+            <p className="auth-email-divider">or continue with email</p>
             <form onSubmit={handleSubmit}>
               {signingUp && (
                 <>
@@ -137,9 +128,8 @@ export default function Auth() {
                       minLength={3} maxLength={20}
                       pattern="[a-z0-9_]+" aria-describedby="signup-username-hint" required />
                     <span id="signup-username-hint" aria-live="polite"
-                      className={usernameStatus === 'available' ? 'auth-message'
-                        : ['taken', 'error'].includes(usernameStatus) ? 'auth-error' : 'auth-field-hint'}>
-                      {usernameHint}
+                      className={usernameCheck.hintClass}>
+                      {usernameCheck.hint}
                     </span>
                   </label>
                 </>
@@ -171,7 +161,6 @@ export default function Auth() {
               {signingUp ? 'Already have an account?' : 'Don’t have an account?'}
               <button type="button" disabled={loading} onClick={() => {
                 setMode(signingUp ? 'login' : 'signup')
-                setUsernameCheck(null)
                 setError('')
               }}>{signingUp ? 'Log in' : 'Sign up'}</button>
             </p>

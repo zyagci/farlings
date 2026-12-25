@@ -151,3 +151,54 @@
 .auth-city-results button:focus-visible {
   background: #F2EAE1;
 }
+
+.auth-google-button {
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #E8DED3;
+  border-radius: 7px;
+  background: #FFFDF9;
+  color: #49382F;
+  font: inherit;
+  cursor: pointer;
+}
+
+.auth-google-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.auth-google-primary {
+  margin-top: 8px;
+  padding: 14px;
+  border-color: #DFB89F;
+  background: #F4E2D5;
+  font-weight: 600;
+}
+
+.auth-google-primary:hover:not(:disabled) {
+  background: #EFD7C6;
+}
+
+.auth-google-primary:focus-visible {
+  outline: 2px solid #A45E50;
+  outline-offset: 3px;
+}
+
+.auth-email-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 19px 0;
+  color: #76675C;
+  font-size: 12px;
+}
+
+.auth-email-divider::before,
+.auth-email-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #E8DED3;
+}
