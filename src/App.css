@@ -1832,3 +1832,193 @@ button {
     flex: auto;
   }
 }
+
+.group-sharing {
+  display: grid;
+  gap: 16px;
+  max-width: 850px;
+  margin-block: 28px;
+  padding: 20px 22px;
+  border: 1px solid #E8DED3;
+  border-radius: 10px;
+  background: #FFFDF9;
+}
+
+.group-sharing-header,
+.group-sharing-link-option,
+.group-sharing-row,
+.group-sharing-details summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.group-sharing h2,
+.group-sharing h3,
+.group-sharing p {
+  margin: 0;
+}
+
+.group-sharing h2 {
+  font-size: 19px;
+}
+
+.group-sharing h3,
+.group-sharing label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.group-sharing p,
+.group-sharing-meta {
+  color: #76675C;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.group-sharing p.profile-error {
+  color: #B84A42;
+}
+
+.group-sharing p.profile-message {
+  color: #587D61;
+}
+
+.group-sharing-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.group-sharing-form,
+.group-sharing-link-option {
+  padding: 12px;
+  border-radius: 6px;
+  background: #FAF6F0;
+}
+
+.group-sharing-form,
+.group-sharing-manual-link {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.group-sharing-link-option p {
+  margin-top: 4px;
+}
+
+.group-sharing-form-controls,
+.group-sharing-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.group-sharing-form-controls input {
+  flex: 1 1 130px;
+}
+
+.group-sharing input {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #E8DED3;
+  border-radius: 5px;
+  background: #FFFDF9;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+
+.group-sharing .add-button {
+  padding: 8px 12px;
+  font-size: 12px;
+}
+
+.group-sharing button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.group-sharing-text-button {
+  padding: 6px 3px;
+  border: 0;
+  background: transparent;
+  color: #76675C;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.group-sharing-text-button.is-danger {
+  color: #A45E50;
+}
+
+.group-sharing-text-button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.group-sharing-details {
+  border-top: 1px solid #E8DED3;
+  padding-top: 8px;
+}
+
+.group-sharing-details summary {
+  justify-content: flex-start;
+  padding: 6px 0;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.group-sharing-details summary::before {
+  content: '›';
+  color: #A45E50;
+}
+
+.group-sharing-details[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.group-sharing-details .group-sharing-list {
+  margin-top: 12px;
+}
+
+.group-sharing-list {
+  display: grid;
+  gap: 8px;
+}
+
+.group-sharing-row {
+  padding: 8px 0;
+  border-top: 1px solid #E8DED3;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.group-sharing-row > div {
+  min-width: 0;
+}
+
+.group-sharing-row p {
+  margin-top: 3px;
+}
+
+.incoming-invitations {
+  padding: 12px;
+  border-radius: 6px;
+  background: #FAF6F0;
+}
+
+@media (max-width: 680px) {
+  .group-sharing {
+    padding: 15px;
+  }
+
+  .group-sharing-composer {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}

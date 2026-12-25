@@ -156,69 +156,99 @@ export default function GroupSharing({ userId, groupId, inviteToken, onDismissIn
 
   const members = data?.groups.find(group => group.id === groupId)?.members || []
   const shared = data?.groups.filter(group => !group.is_owner) || []
+  const incoming = data?.invites || []
+  const pending = data?.ownedInvites?.pending || []
+  const unusedLinks = data?.ownedInvites?.links || []
+
+  function refresh() {
+    setError('')
+    setVersion(current => current + 1)
+  }
 
   return (
-    <section className="friend-request-panel settings-section">
-      <div className="settings-section-heading"><h2>{groupId ? 'Share group' : 'Shared groups'}</h2></div>
+    <section className="group-sharing">
+      <header className="group-sharing-header">
+        <h2>{groupId ? 'Share group' : 'Shared groups'}</h2>
+        <button type="button" className="group-sharing-text-button" disabled={busy}
+          onClick={refresh}>Refresh</button>
+      </header>
+
       {groupId ? (
         <>
-          <form className="friend-controls" onSubmit={send}>
-            <input
-              aria-label="Username to invite"
-              placeholder="Enter their username"
-              value={username}
-              onChange={event => setUsername(event.target.value)}
-              maxLength={20}
-              autoCapitalize="none"
-              required
-            />
-            <button type="submit" className="add-button" disabled={busy || !username.trim()}>Send invitation</button>
-          </form>
-          <div className="friend-request-row">
-            <button type="button" className="profile-edit-button" disabled={busy} onClick={() => copyLink()}>
-              Create and copy invite link
-            </button>
-            <span>Single use · expires in 7 days</span>
+          <div className="group-sharing-composer">
+            <form className="group-sharing-form" onSubmit={send}>
+              <label htmlFor="group-invite-username">Invite by username</label>
+              <div className="group-sharing-form-controls">
+                <input id="group-invite-username" placeholder="Enter a username"
+                  value={username} onChange={event => setUsername(event.target.value)}
+                  maxLength={20} autoCapitalize="none" required />
+                <button type="submit" className="add-button" disabled={busy || !username.trim()}>Send invite</button>
+              </div>
+            </form>
+            <div className="group-sharing-link-option">
+              <div>
+                <h3>Invite link</h3>
+                <p>Single use · expires in 7 days</p>
+              </div>
+              <button type="button" className="profile-edit-button" disabled={busy}
+                onClick={() => copyLink()}>Create and copy</button>
+            </div>
           </div>
+
           {manualLink && (
-            <div className="friend-controls">
-              <input type="text" aria-label="Group invite link" readOnly value={manualLink.url}
-                onFocus={event => event.target.select()} />
-            </div>
+            <label className="group-sharing-manual-link">
+              Copy this link
+              <input type="text" readOnly value={manualLink.url} onFocus={event => event.target.select()} />
+            </label>
           )}
-          {data?.ownedInvites && (
-            <div>
-              <h3>Pending invitations</h3>
-              {!data.ownedInvites.pending.length && <p>No pending username invitations.</p>}
-              {data.ownedInvites.pending.map(invite => (
-                <div className="friend-request-row" key={invite.id}>
-                  <span>@{invite.username}</span>
-                  <button type="button" className="profile-remove-button" disabled={busy}
-                    onClick={() => cancelInvite(invite)}>Cancel invitation</button>
+
+          {data?.ownedInvites && (pending.length > 0 || unusedLinks.length > 0) && (
+            <details className="group-sharing-details">
+              <summary>
+                <span>Manage invitations</span>
+                <span className="group-sharing-meta">
+                  {pending.length} pending · {unusedLinks.length} unused {unusedLinks.length === 1 ? 'link' : 'links'}
+                </span>
+              </summary>
+              {pending.length > 0 && (
+                <div className="group-sharing-list">
+                  <h3>Pending invitations</h3>
+                  {pending.map(invite => (
+                    <div className="group-sharing-row" key={invite.id}>
+                      <strong>@{invite.username}</strong>
+                      <button type="button" className="group-sharing-text-button is-danger" disabled={busy}
+                        aria-label={`Cancel invitation to @${invite.username}`}
+                        onClick={() => cancelInvite(invite)}>Cancel invite</button>
+                    </div>
+                  ))}
                 </div>
-              ))}
-              <h3>Unused invite links</h3>
-              {!data.ownedInvites.links.length && <p>No unused links.</p>}
-              {data.ownedInvites.links.map(({ token, expires_at }) => (
-                <div className="friend-request-row" key={token}>
-                  <span>Expires {new Date(expires_at).toLocaleString()}</span>
-                  <div className="friend-request-actions">
-                    <button type="button" className="profile-edit-button" disabled={busy}
-                      onClick={() => copyLink(token)}>Copy link</button>
-                    <button type="button" className="profile-remove-button" disabled={busy}
-                      onClick={() => revokeLink(token)}>Revoke link</button>
-                  </div>
+              )}
+              {unusedLinks.length > 0 && (
+                <div className="group-sharing-list">
+                  <h3>Unused links</h3>
+                  {unusedLinks.map(({ token, expires_at }) => (
+                    <div className="group-sharing-row" key={token}>
+                      <span className="group-sharing-meta">Expires {new Date(expires_at).toLocaleString()}</span>
+                      <div className="group-sharing-actions">
+                        <button type="button" className="group-sharing-text-button" disabled={busy}
+                          onClick={() => copyLink(token)}>Copy</button>
+                        <button type="button" className="group-sharing-text-button is-danger" disabled={busy}
+                          onClick={() => revokeLink(token)}>Revoke</button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              )}
+            </details>
           )}
+
           {members.length > 0 && (
-            <div>
+            <div className="group-sharing-list">
               <h3>Joined members</h3>
               {members.map(member => (
-                <div className="friend-request-row" key={member}>
-                  <span>@{member}</span>
-                  <button type="button" className="profile-remove-button" disabled={busy}
+                <div className="group-sharing-row" key={member}>
+                  <strong>@{member}</strong>
+                  <button type="button" className="group-sharing-text-button is-danger" disabled={busy}
                     aria-label={`Remove @${member}`} onClick={() => removeMember(member)}>Remove</button>
                 </div>
               ))}
@@ -227,46 +257,61 @@ export default function GroupSharing({ userId, groupId, inviteToken, onDismissIn
         </>
       ) : (
         <>
-          {inviteToken && (
-            <div className="friend-request-row">
-              <span>{invitePreview
-                ? `Join ${invitePreview.group_name}, hosted by @${invitePreview.owner_username}?`
-                : invitePreview === false ? 'This invite link is unavailable.' : 'Checking the invite link…'}</span>
-              <div className="friend-request-actions">
-                <button type="button" className="profile-remove-button" disabled={busy} onClick={onDismissInvite}>Dismiss</button>
-                {invitePreview && (
-                  <button type="button" className="profile-edit-button" disabled={busy} onClick={joinFromLink}>Join group</button>
-                )}
-              </div>
+          {(inviteToken || incoming.length > 0) && (
+            <div className="group-sharing-list incoming-invitations">
+              <h3>Invitations for you</h3>
+              {inviteToken && (
+                <div className="group-sharing-row">
+                  <div>
+                    <strong>{invitePreview ? invitePreview.group_name : 'Group invite link'}</strong>
+                    <p>{invitePreview
+                      ? `Invited by @${invitePreview.owner_username}`
+                      : invitePreview === false ? 'This invite link is unavailable.' : 'Checking the link…'}</p>
+                  </div>
+                  <div className="group-sharing-actions">
+                    <button type="button" className="group-sharing-text-button" disabled={busy}
+                      onClick={onDismissInvite}>Dismiss</button>
+                    {invitePreview && (
+                      <button type="button" className="add-button" disabled={busy} onClick={joinFromLink}>Join group</button>
+                    )}
+                  </div>
+                </div>
+              )}
+              {incoming.map(invite => (
+                <div className="group-sharing-row" key={invite.id}>
+                  <div>
+                    <strong>{invite.group_name}</strong>
+                    <p>Invited by @{invite.owner_username}</p>
+                  </div>
+                  <div className="group-sharing-actions">
+                    <button type="button" className="group-sharing-text-button" disabled={busy}
+                      onClick={() => respond(invite.id, false)}>Decline</button>
+                    <button type="button" className="add-button" disabled={busy}
+                      onClick={() => respond(invite.id, true)}>Join group</button>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
-          {data?.invites.map(invite => (
-            <div className="friend-request-row" key={invite.id}>
-              <span>{invite.group_name} · invited by @{invite.owner_username}</span>
-              <div className="friend-request-actions">
-                <button type="button" className="profile-edit-button" disabled={busy} onClick={() => respond(invite.id, true)}>Join</button>
-                <button type="button" className="profile-remove-button" disabled={busy} onClick={() => respond(invite.id, false)}>Decline</button>
-              </div>
+          {shared.length > 0 && (
+            <div className="group-sharing-list">
+              {shared.map(group => (
+                <div className="group-sharing-row" key={group.id}>
+                  <div>
+                    <strong>{group.name}</strong>
+                    {group.description && <p>{group.description}</p>}
+                    <p>Owned by @{group.owner_username}</p>
+                    {group.members.length > 0 && <p>Members: {group.members.map(name => '@' + name).join(', ')}</p>}
+                  </div>
+                  <button type="button" className="group-sharing-text-button is-danger" disabled={busy}
+                    onClick={() => leaveGroup(group)}>Leave group</button>
+                </div>
+              ))}
             </div>
-          ))}
-          {shared.map(group => (
-            <div className="friend-request-row" key={group.id}>
-              <div>
-                <h3>{group.name}</h3>
-                {group.description && <p>{group.description}</p>}
-                <p>Owner @{group.owner_username} · Members {group.members.map(name => '@' + name).join(', ')}</p>
-              </div>
-              <button type="button" className="profile-remove-button" disabled={busy}
-                onClick={() => leaveGroup(group)}>Leave group</button>
-            </div>
-          ))}
-          {!inviteToken && data && !data.invites.length && !shared.length && <p>No shared groups or pending invitations.</p>}
-          <div>
-            <button type="button" className="profile-edit-button" disabled={busy} onClick={() => {
-              setError('')
-              setVersion(current => current + 1)
-            }}>Refresh groups</button>
-          </div>
+          )}
+          {!inviteToken && data && !incoming.length && !shared.length && (
+            <p className="group-sharing-meta">You haven’t joined any shared groups yet.</p>
+          )}
         </>
       )}
       {error && <p className="profile-error" role="alert">{error}</p>}
