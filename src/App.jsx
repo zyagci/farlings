@@ -1458,9 +1458,17 @@ const displayedFriends = friends
         </p>
       </div>
 
-      <button className="add-button" onClick={openAddModal}>
-        + Add a friend
-      </button>
+      <div className="friend-request-actions">
+        <button className="cancel-button" disabled={friendBusy} onClick={() => {
+          openAddModal()
+          setShowFriendRequests(true)
+        }}>
+          Friend requests
+        </button>
+        <button className="add-button" onClick={openAddModal}>
+          + Add a friend
+        </button>
+      </div>
     </div>
 
     <div className="friend-controls">
@@ -2324,7 +2332,7 @@ const displayedFriends = friends
                 userId={userId}
                 ownUsername={userProfile?.username}
                 inviterUsername={inviterUsername}
-                onInviteSent={clearFriendInvite}
+                onInviteHandled={clearFriendInvite}
                 busy={friendBusy}
                 setBusy={setFriendBusy}
                 onAccept={row => {
