@@ -7,6 +7,8 @@ import cityTimezones from 'city-timezones'
 import moment from 'moment-timezone'
 import './App.css'
 import Auth from './Auth'
+import LocationSetup from './LocationSetup'
+import { readAccountTimezone } from './accountTimezone'
 import FriendRequests from './FriendRequests'
 import GroupSharing from './GroupSharing'
 import TimezoneSharing from './TimezoneSharing'
@@ -93,23 +95,39 @@ function getZonedDateTime(year, month, day, hour, minute, timezone) {
 }
 
 function App() {
-  const [userId, setUserId] = useState(undefined)
+  const [user, setUser] = useState(undefined)
+  const [editingLocationFor, setEditingLocationFor] = useState(null)
 
   useEffect(() => {
-    // INITIAL_SESSION also covers the first load. Avoid a competing getSession().
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => setUserId(session?.user.id ?? null)
+      (_event, session) => setUser(session?.user ?? null)
     )
     return () => subscription.unsubscribe()
   }, [])
 
-  if (userId === undefined) return <div className="auth-page">Loading farlings...</div>
-  if (!userId) return <Auth />
+  if (user === undefined) return <div className="auth-page">Loading farlings...</div>
+  if (!user) return <Auth />
 
-  return <Account key={userId} userId={userId} />
+  const editing = editingLocationFor === user.id
+  if (editing || user.user_metadata?.location_setup_pending === true) {
+    return (
+      <LocationSetup
+        key={user.id}
+        user={user}
+        editing={editing}
+        onDone={updatedUser => {
+          setUser(updatedUser)
+          setEditingLocationFor(null)
+        }}
+      />
+    )
+  }
+
+  return <Account key={user.id} user={user} onEditLocation={() => setEditingLocationFor(user.id)} />
 }
 
-function Account({ userId }) {
+function Account({ user, onEditLocation }) {
+  const userId = user.id
   const storageKey = 'farlings:' + userId + ':'
   const [currentTime, setCurrentTime] = useState(new Date())
   const [dataLoading, setDataLoading] = useState(true)
@@ -118,9 +136,24 @@ function Account({ userId }) {
   const [sharedFriendTimezones, setSharedFriendTimezones] = useState({})
   const [timezonesVersion, setTimezonesVersion] = useState(0)
   const friends = storedFriends.map(friend => {
+    if (friend.isYou) {
+      const metadata = user.user_metadata
+      const timezone = readAccountTimezone(user)
+      const hasAccountLocation = Boolean(metadata?.account_city)
+      const setupSkipped = metadata?.location_setup_pending === false && !hasAccountLocation
+      if (hasAccountLocation || setupSkipped || timezone) {
+        return {
+          ...friend,
+          city: hasAccountLocation ? metadata.account_city : setupSkipped ? 'City not set' : friend.city,
+          country: hasAccountLocation ? metadata.account_country || '' : setupSkipped ? '' : friend.country,
+          timezone: timezone || friend.timezone,
+        }
+      }
+    }
     const timezone = sharedFriendTimezones[friend.id]
     return timezone ? { ...friend, timezone } : friend
   })
+  const ownTimezone = friends.find(friend => friend.isYou)?.timezone ?? initialFriends[0].timezone
   const [groups, setGroups] = useState([])
   const [selectedDate, setSelectedDate] = useState(null)
   const [loaded, setLoaded] = useState(null)
@@ -506,7 +539,7 @@ function getLocalTime(timezone) {
 
   function getTimeDifference(timezone) {
     const friendOffset = getOffsetMinutes(timezone, currentTime)
-    const yourOffset = getOffsetMinutes('Europe/Istanbul', currentTime)
+    const yourOffset = getOffsetMinutes(ownTimezone, currentTime)
     const difference = friendOffset - yourOffset
 
     if (difference === 0) return 'Same time as you'
@@ -697,6 +730,10 @@ function handleCityLookup() {
   }
 
   function openEditModal(friend) {
+    if (friend.isYou && (user.user_metadata?.account_city || user.user_metadata?.location_setup_pending === false)) {
+      onEditLocation()
+      return
+    }
     friend = storedFriends.find(item => item.id === friend.id) ?? friend
     setEditingFriend(friend)
     setForm({
@@ -1114,15 +1151,15 @@ function handleCityLookup() {
   zones: new Set(friends.map(friend => friend.timezone)).size,
   ahead: friends.filter(friend =>
     getOffsetMinutes(friend.timezone, currentTime) >
-    getOffsetMinutes('Europe/Istanbul', currentTime)
+    getOffsetMinutes(ownTimezone, currentTime)
   ).length,
   behind: friends.filter(friend =>
     getOffsetMinutes(friend.timezone, currentTime) <
-    getOffsetMinutes('Europe/Istanbul', currentTime)
+    getOffsetMinutes(ownTimezone, currentTime)
   ).length,
   same: friends.filter(friend =>
     getOffsetMinutes(friend.timezone, currentTime) ===
-    getOffsetMinutes('Europe/Istanbul', currentTime)
+    getOffsetMinutes(ownTimezone, currentTime)
   ).length,
 }
   
@@ -1367,6 +1404,17 @@ const displayedFriends = friends
         <p>Choose how times and dates appear throughout your world.</p>
       </div>
 
+      <div className="setting-item">
+        <div>
+          <h3>City</h3>
+          <p>{[user.user_metadata?.account_city, user.user_metadata?.account_country].filter(Boolean).join(', ') || 'No city set'}</p>
+        </div>
+        <button type="button" className="profile-edit-button" disabled={signingOut || friendBusy || profileSaving}
+          onClick={onEditLocation}>
+          {user.user_metadata?.account_city ? 'Change city' : 'Set city'}
+        </button>
+      </div>
+
       <TimezoneSharing userId={userId} busy={signingOut} />
 
       <div className="setting-item">
@@ -1470,7 +1518,7 @@ const displayedFriends = friends
             <div className="friend-card-top">
               <div>
                 <h3>{friend.name}</h3>
-                <p>{friend.city}, {friend.country}</p>
+                <p>{[friend.city, friend.country].filter(Boolean).join(', ')}</p>
               </div>
               <div className="friend-card-actions">
                   {!friend.isYou && (
@@ -1666,7 +1714,7 @@ const displayedFriends = friends
                       <div className="friend-card-top">
                         <div>
                           <h3>{friend.name}</h3>
-                          <p>{friend.city}, {friend.country}</p>
+                          <p>{[friend.city, friend.country].filter(Boolean).join(', ')}</p>
                         </div>
                       <div className="friend-card-actions">
                         {!friend.isYou && (
@@ -1787,7 +1835,7 @@ const displayedFriends = friends
             >
               <div className="profile-identity">
                 <span className="profile-location">
-                  {selectedFriend.city}, {selectedFriend.country}
+                  {[selectedFriend.city, selectedFriend.country].filter(Boolean).join(', ')}
                 </span>
 
                 <h1>{selectedFriend.name}</h1>
@@ -2024,7 +2072,7 @@ const displayedFriends = friends
           <div className="friend-card-top">
             <div>
               <h3>{friend.name}</h3>
-              <p>{friend.city}, {friend.country}</p>
+              <p>{[friend.city, friend.country].filter(Boolean).join(', ')}</p>
             </div>
 
             <div className="friend-card-actions">

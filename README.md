@@ -23,7 +23,7 @@ Run `npm run lint`, `node --test`, and `npm run build` to verify changes.
 1. Import the farlings repository in Vercel. Select the **Vite** framework preset and **Node.js 24.x**. The build command is `npm run build` and the output directory is `dist`.
 2. Add both variables from `.env.example` to the Production environment. Configure Preview separately if you want preview builds to connect to Supabase.
 3. Verify the target Supabase project has the original app schema, RLS policies, and the functions in `sql/save-owned-group.sql`, `sql/friend-requests.sql`, `sql/shared-groups.sql`, `sql/group-invite-links.sql`, `sql/group-membership-management.sql`, `sql/group-invitation-management.sql`, and `sql/profile-timezone-sharing.sql`. Apply a script only if its changes are missing. The SQL files are incremental and assume the original schema exists.
-4. Deploy, then set **Supabase → Authentication → URL Configuration → Site URL** to the production URL. Add any exact additional auth redirect URLs you use. Redeploy if you change the Vercel environment variables.
+4. Deploy, then set **Supabase → Authentication → URL Configuration → Site URL** to the production URL. Enable email confirmation for email signup. Add any exact additional auth redirect URLs you use. Redeploy if you change the Vercel environment variables.
 5. On the production URL, check sign-in, refresh, log out, and both invitation flows with test accounts. Copy friend invite links from the production URL so recipients can open them.
 
 See the [Vercel Vite guide](https://vercel.com/docs/frameworks/frontend/vite) and [Supabase redirect URL guide](https://supabase.com/docs/guides/auth/redirect-urls).
