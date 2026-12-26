@@ -2,7 +2,7 @@ import {
   changeFriends, changeMemberships, deleteFriend, mapFriend, mapFriendDate, saveFriend, snapshot,
 } from './friendChanges'
 import { supabase } from './supabaseClient'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { findFriendLocations } from './friendLocations'
 import moment from 'moment-timezone'
 import './App.css'
@@ -441,6 +441,10 @@ const [selectedGroupId, setSelectedGroupId] = useState(() => {
   })
   const [isModalOpen, setIsModalOpen] = useState(Boolean(friendInvite))
   const [friendBusy, setFriendBusy] = useState(false)
+  const [friendToRemove, setFriendToRemove] = useState(null)
+  const [removeFriendError, setRemoveFriendError] = useState('')
+  const removeFriendDialog = useRef(null)
+  const keepFriendButton = useRef(null)
   const [showFriendRequests, setShowFriendRequests] = useState(Boolean(friendInvite))
   const [editingFriend, setEditingFriend] = useState(null)
   const [form, setForm] = useState(emptyForm)
@@ -834,19 +838,25 @@ function getUpcomingDates() {
     }
   }
 
-  async function removeFriend(friend) {
+  function openRemoveFriendDialog(friend) {
     if (friendBusy || friend.isYou) return
-    const confirmed = window.confirm(
-      `Remove ${friend.name}? This permanently deletes their private notes and dates and removes them from all groups.`
-    )
-    if (!confirmed) return
+    setFriendToRemove(friend)
+    setRemoveFriendError('')
+    removeFriendDialog.current.showModal()
+    keepFriendButton.current.focus()
+  }
 
+  async function confirmRemoveFriend() {
+    if (friendBusy || !friendToRemove) return
     setFriendBusy(true)
+    setRemoveFriendError('')
     try {
-      await deleteFriend(supabase, userId, friend.id)
-      applyFriendChange(friend.id, null)
+      await deleteFriend(supabase, userId, friendToRemove.id)
+      removeFriendDialog.current.close()
+      applyFriendChange(friendToRemove.id, null)
     } catch {
-      window.alert('Could not confirm removal. Refresh to check before retrying.')
+      setRemoveFriendError('Could not confirm removal. Refresh to check before trying again.')
+      keepFriendButton.current.focus()
     } finally {
       setFriendBusy(false)
     }
@@ -1887,7 +1897,7 @@ const displayedFriends = friends
                 <button
                   className="profile-remove-button"
                   disabled={friendBusy}
-                  onClick={() => removeFriend(selectedFriend)}
+                  onClick={() => openRemoveFriendDialog(selectedFriend)}
                 >
                   Remove friend
                 </button>
@@ -2305,6 +2315,43 @@ const displayedFriends = friends
     </div>
   </div>
 )}
+      <dialog
+        ref={removeFriendDialog}
+        className="friend-modal remove-friend-dialog"
+        aria-labelledby="remove-friend-title"
+        aria-describedby="remove-friend-description"
+        onCancel={event => {
+          if (friendBusy) event.preventDefault()
+        }}
+      >
+        <div className="modal-heading">
+          <div>
+            <h2 id="remove-friend-title">Remove {friendToRemove?.name}?</h2>
+            <p id="remove-friend-description">
+              This permanently deletes your notes and dates for this friend and removes them from your groups.
+            </p>
+          </div>
+        </div>
+        {removeFriendError && <p className="profile-error" role="alert">{removeFriendError}</p>}
+        <div className="modal-actions">
+          <button
+            ref={keepFriendButton}
+            type="button"
+            className="cancel-button"
+            aria-disabled={friendBusy}
+            onClick={() => {
+              if (!friendBusy) removeFriendDialog.current.close()
+            }}
+          >
+            Keep friend
+          </button>
+          <button type="button" className="save-button remove-friend-confirm" disabled={friendBusy}
+            onClick={confirmRemoveFriend}>
+            {friendBusy ? 'Removing…' : 'Remove friend'}
+          </button>
+        </div>
+      </dialog>
+
       {/* FRIEND MODAL */}
 
       {isModalOpen && (
