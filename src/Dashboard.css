@@ -727,27 +727,6 @@
   overflow-wrap: anywhere;
 }
 
-.dashboard-world-stats {
-  margin-top: 8px;
-  color: var(--text-muted, #76675C);
-  font-size: 13px;
-}
-
-.dashboard-world-stats summary {
-  width: fit-content;
-  padding-block: 4px;
-  cursor: pointer;
-}
-
-.dashboard-world-stats .timezone-stats {
-  margin-top: 8px;
-}
-
-.dashboard-world-stats .timezone-stat {
-  border-radius: 4px;
-  padding: 12px;
-}
-
 .dashboard-shell .dashboard-menu-action {
   display: block;
   text-decoration: none;

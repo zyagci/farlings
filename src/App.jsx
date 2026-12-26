@@ -12,6 +12,8 @@ import { meetingFriendTimezone } from './meetingTimes'
 import './App.css'
 import './Dashboard.css'
 import Auth from './Auth'
+import LandingPage from './LandingPage'
+import { signedInHomeUrl } from './appEntry'
 import GoogleProfileSetup from './GoogleProfileSetup'
 import LocationSetup from './LocationSetup'
 import { readAccountTimezone } from './accountTimezone'
@@ -104,8 +106,9 @@ function getZonedDateTime(year, month, day, hour, minute, timezone) {
   return result
 }
 
-function App() {
+function App({ initialMode }) {
   const [user, setUser] = useState(undefined)
+  const [authMode, setAuthMode] = useState(initialMode)
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('farlings:theme') === 'dark')
   const [editingLocationFor, setEditingLocationFor] = useState(null)
 
@@ -117,13 +120,25 @@ function App() {
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => setUser(session?.user ?? null)
+      (_event, session) => {
+        const nextUser = session?.user ?? null
+        if (nextUser) {
+          const homeUrl = signedInHomeUrl(window.location.href)
+          if (homeUrl) window.history.replaceState(window.history.state, '', homeUrl)
+          setAuthMode(null)
+        }
+        setUser(nextUser)
+      }
     )
     return () => subscription.unsubscribe()
   }, [])
 
   if (user === undefined) return <div className="auth-page">Loading farlings...</div>
-  if (!user) return <Auth />
+  if (!user) {
+    return authMode
+      ? <Auth initialMode={authMode} />
+      : <LandingPage darkMode={darkMode} onToggleTheme={() => setDarkMode(current => !current)} />
+  }
 
   const editing = editingLocationFor === user.id
   const content = editing || user.user_metadata?.location_setup_pending === true ? (
@@ -1239,23 +1254,6 @@ function getUpcomingDates() {
       )
     : []
   const upcomingDates = getUpcomingDates()
-  const timezoneStats = {
-  zones: new Set(friends.map(friend => friend.timezone)).size,
-  ahead: friends.filter(friend =>
-    getOffsetMinutes(friend.timezone, currentTime) >
-    getOffsetMinutes(ownTimezone, currentTime)
-  ).length,
-  behind: friends.filter(friend =>
-    getOffsetMinutes(friend.timezone, currentTime) <
-    getOffsetMinutes(ownTimezone, currentTime)
-  ).length,
-  same: friends.filter(friend =>
-    getOffsetMinutes(friend.timezone, currentTime) ===
-    getOffsetMinutes(ownTimezone, currentTime)
-  ).length,
-}
-  
-
 
 const displayedFriends = friends
   .filter(friend => {
@@ -2058,23 +2056,8 @@ const displayedFriends = friends
     </div>
   )}
 </section>
-            <div>
-              <MeetingPlanner friends={plannerFriends} groups={groups} ownTimezone={ownTimezone}
-                timeFormat={timeFormat} onViewMap={() => setActivePage('map')} />
-              <details className="dashboard-world-stats">
-                <summary>Your world, connected</summary>
-                <div className="timezone-stats">
-                  {[
-                    [timezoneStats.zones, 'Time zones'],
-                    [timezoneStats.ahead, 'Ahead of you'],
-                    [timezoneStats.behind, 'Behind you'],
-                    [timezoneStats.same, 'Same time'],
-                  ].map(([value, label]) => (
-                    <div className="timezone-stat" key={label}><strong>{value}</strong><span>{label}</span></div>
-                  ))}
-                </div>
-              </details>
-            </div>
+            <MeetingPlanner friends={plannerFriends} groups={groups} ownTimezone={ownTimezone}
+              timeFormat={timeFormat} onViewMap={() => setActivePage('map')} />
             <section className="upcoming-section">
               <div className="section-heading">
                 <div>

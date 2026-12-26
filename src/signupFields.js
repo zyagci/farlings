@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
+import { authReturnUrl } from './appEntry'
 
 export function useUsernameCheck(username, enabled = true) {
   const [result, setResult] = useState(null)
@@ -37,10 +38,5 @@ export function useUsernameCheck(username, enabled = true) {
 }
 
 export function authRedirectUrl() {
-  const redirect = new URL(window.location.href)
-  redirect.hash = ''
-  for (const key of [...redirect.searchParams.keys()]) {
-    if (key !== 'friendInvite' && key !== 'groupInvite') redirect.searchParams.delete(key)
-  }
-  return redirect.href
+  return authReturnUrl(window.location.href)
 }

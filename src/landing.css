@@ -1,0 +1,427 @@
+.landing-page {
+  --landing-ink: var(--text, #49382F);
+  --landing-muted: var(--text-muted, #76675C);
+  --landing-border: var(--border, #E8DED3);
+  --landing-surface: var(--surface, #FFFDF9);
+  --landing-accent: var(--accent-text, #A45E50);
+  min-height: 100vh;
+  color: var(--landing-ink);
+}
+
+.landing-container {
+  width: min(100% - 64px, 1056px);
+  margin-inline: auto;
+}
+
+.landing-header {
+  border-bottom: 1px solid var(--landing-border);
+  background: var(--landing-surface);
+}
+
+.landing-nav,
+.landing-nav-actions,
+.landing-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.landing-nav {
+  min-height: 64px;
+  gap: 14px;
+}
+
+.landing-nav-actions {
+  gap: 12px;
+}
+
+.landing-page .theme-swatch {
+  overflow: hidden;
+}
+
+.landing-page .theme-swatch-light {
+  background: #D98560;
+  --landing-swatch-half: #FAF6F0;
+}
+
+.landing-page .theme-swatch-dark {
+  background: #524038;
+  --landing-swatch-half: #171514;
+}
+
+.landing-page .theme-swatch::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--landing-swatch-half);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.landing-brand {
+  color: var(--landing-ink);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -.06em;
+  text-decoration: none;
+}
+
+.landing-login {
+  color: var(--landing-ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.landing-login:hover {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.landing-page .landing-nav-actions .landing-signup {
+  padding-inline: 12px;
+  white-space: nowrap;
+  transition: none;
+}
+
+.landing-hero,
+.landing-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(25px, 5vw, 68px);
+}
+
+.landing-hero {
+  padding-block: clamp(42px, 9vw, 98px) clamp(38px, 7vw, 78px);
+}
+
+.landing-hero h1 {
+  font-size: clamp(32px, 4.3vw, 55px);
+  line-height: 1.11;
+  letter-spacing: -.045em;
+}
+
+.landing-hero h1 em {
+  display: block;
+  color: var(--landing-accent);
+  font-size: clamp(26px, 3.7vw, 45px);
+}
+
+.landing-hero-copy p,
+.landing-feature-copy > p,
+.landing-dictionary p,
+.landing-closing p {
+  color: var(--landing-muted);
+  line-height: 1.65;
+}
+
+.landing-hero-copy p {
+  max-width: 40ch;
+  margin-top: 12px;
+}
+
+.landing-hero-copy p:first-of-type {
+  margin-top: 20px;
+}
+
+.landing-hero-copy .add-button,
+.landing-closing .add-button {
+  margin-top: 19px;
+}
+
+.landing-dashboard,
+.landing-dates,
+.landing-groups {
+  padding: clamp(13px, 2.3vw, 23px);
+  border: 1px solid var(--landing-border);
+  border-radius: 4px;
+  background: var(--landing-surface);
+}
+
+.landing-demo-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin-bottom: 12px;
+}
+
+.landing-demo-heading :is(h2, h3) {
+  font-size: 19px;
+}
+
+.landing-demo-heading p,
+.landing-demo-actions span {
+  color: var(--landing-muted);
+  font-size: 12px;
+}
+
+.landing-page .landing-clock-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.landing-page .landing-clock-grid .friend-card {
+  height: auto;
+  min-height: 145px;
+  padding: 13px;
+  text-align: left;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+.landing-page .landing-clock-grid .friend-card-top {
+  justify-content: flex-start;
+}
+
+.landing-page .landing-clock-grid .friend-card-clock {
+  margin: 11px 0 6px;
+  font-size: clamp(31px, 4vw, 46px);
+}
+
+.landing-page .landing-clock-grid .friend-card-bottom {
+  font-size: 12px;
+}
+
+.landing-dictionary {
+  width: min(100%, 580px);
+  margin-inline: auto;
+  padding: clamp(22px, 4vw, 38px);
+  border: 1px solid var(--landing-border);
+}
+
+.landing-dictionary h2 {
+  margin-bottom: 2px;
+  font-size: clamp(28px, 4.2vw, 42px);
+  letter-spacing: -.025em;
+}
+
+.landing-dictionary .landing-part-of-speech {
+  margin-bottom: 13px;
+  font-size: 13px;
+}
+
+.landing-dictionary p:last-child {
+  margin-top: 9px;
+}
+
+.landing-features {
+  margin-top: clamp(40px, 7vw, 76px);
+}
+
+.landing-feature {
+  padding-block: clamp(24px, 5vw, 52px);
+  border-top: 1px solid var(--landing-border);
+}
+
+.landing-feature h2,
+.landing-closing h2 {
+  font-size: clamp(28px, 3.7vw, 42px);
+  line-height: 1.13;
+  letter-spacing: -.035em;
+}
+
+.landing-feature-copy > p {
+  max-width: 45ch;
+  margin-top: 10px;
+}
+
+.landing-feature-copy .landing-feature-aside {
+  margin-top: 4px;
+  color: var(--landing-accent);
+  font: 500 20px/1.3 'Fraunces', serif;
+}
+
+.landing-feature-reverse .landing-feature-copy {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.landing-feature-reverse .landing-feature-example {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.landing-feature-example {
+  min-width: 0;
+}
+
+.landing-planner .landing-demo-heading {
+  margin: 0;
+}
+
+.landing-planner .landing-meeting-clocks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.landing-planner .meeting-clock {
+  padding-inline: 6px;
+}
+
+.landing-planner .meeting-clock strong {
+  font-size: clamp(20px, 3vw, 30px);
+}
+
+.landing-planner .meeting-clock-self {
+  padding-left: 0;
+}
+
+.landing-demo-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.landing-page .landing-dates .dashboard-calendar-row {
+  gap: 8px;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  cursor: default;
+}
+
+.landing-page .landing-dates .dashboard-calendar-row:hover {
+  background: transparent;
+}
+
+.landing-dates .dashboard-calendar-date strong {
+  font-size: 27px;
+}
+
+.landing-dates .dashboard-calendar-event strong {
+  font-size: 15px;
+}
+
+.landing-dates .dashboard-calendar-countdown {
+  font-size: 12px;
+}
+
+.landing-dates .landing-countdown {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 12px;
+}
+
+.landing-countdown .countdown-unit {
+  padding: 9px 5px;
+  gap: 3px;
+}
+
+.landing-countdown .countdown-unit strong {
+  font-size: 24px;
+}
+
+.landing-groups :is(.groups-list, .group-member-options) {
+  list-style: none;
+}
+
+.landing-groups .group-list-item {
+  width: 100%;
+  gap: 9px;
+  padding: 8px 5px;
+  border: 0;
+  border-bottom: 1px solid var(--landing-border);
+  background: transparent;
+  color: var(--landing-ink);
+  text-align: left;
+}
+
+.landing-groups .group-list-item[aria-pressed="true"] {
+  background: var(--accent-surface, #F2DFD1);
+}
+
+.landing-groups .group-list-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.landing-groups .group-list-main > span {
+  color: var(--landing-muted);
+  font-size: 12px;
+}
+
+.landing-groups .group-member-options {
+  max-height: none;
+  border-top: 0;
+  margin-top: 7px;
+}
+
+.landing-groups .group-member-option {
+  cursor: default;
+}
+
+.landing-groups .favorite-button[aria-pressed="true"] {
+  color: var(--landing-accent);
+}
+
+.landing-closing {
+  margin-block: 24px;
+  padding: clamp(22px, 5vw, 49px) 15px;
+  border-block: 1px solid var(--landing-border);
+  background: var(--hover-surface, #F8EEE6);
+  text-align: center;
+}
+
+.landing-closing p {
+  margin-top: 7px;
+}
+
+.landing-footer {
+  min-height: 70px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-bottom: 12px;
+}
+
+@media (max-width: 760px) {
+  .landing-container {
+    width: min(100% - 40px, 540px);
+  }
+
+  .landing-hero,
+  .landing-feature {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .landing-feature-reverse :is(.landing-feature-copy, .landing-feature-example) {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .landing-hero h1 {
+    font-size: clamp(30px, 8.6vw, 46px);
+  }
+
+  .landing-hero h1 em {
+    font-size: clamp(25px, 7.1vw, 39px);
+  }
+
+  .landing-page .landing-clock-grid .friend-card-clock {
+    font-size: clamp(31px, 8vw, 44px);
+  }
+}
+
+@media (max-width: 370px) {
+  .landing-nav-actions {
+    gap: 7px;
+  }
+
+  .landing-page .landing-nav-actions .landing-signup {
+    padding-inline: 7px;
+  }
+
+  .landing-page .landing-clock-grid .friend-card {
+    padding: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-page :is(.group-arrow, .group-list-item, .add-button, .cancel-button, .favorite-button) {
+    transition: none;
+  }
+}

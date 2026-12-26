@@ -7,8 +7,8 @@ import './Auth.css'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export default function Auth() {
-  const [mode, setMode] = useState('signup')
+export default function Auth({ initialMode = 'signup' }) {
+  const [mode, setMode] = useState(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -91,7 +91,7 @@ export default function Auth() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <h1>farlings</h1>
+        <h1><a className="auth-home-link" href="/">farlings</a></h1>
         <p className="auth-subtitle">See friends’ local times, remember important dates, and find a time to meet.</p>
 
         {confirmationEmail ? (
