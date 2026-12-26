@@ -1887,14 +1887,17 @@ const displayedFriends = friends
                     }
                   />
 
-                  <input
-                    type="date"
-                    aria-label="Event date"
-                    value={dateForm.date}
-                    onChange={event =>
-                      setDateForm({ ...dateForm, date: event.target.value })
-                    }
-                  />
+                  <label className="important-date-field">
+                    <input
+                      type="date"
+                      aria-label="Event date"
+                      value={dateForm.date}
+                      onChange={event =>
+                        setDateForm({ ...dateForm, date: event.target.value })
+                      }
+                    />
+                    {!dateForm.date && <span aria-hidden="true">Choose a date</span>}
+                  </label>
                   <input
                     type="time"
                     aria-label="Event time"

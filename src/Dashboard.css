@@ -520,6 +520,12 @@
     font-size: clamp(47px, 9vw, 57px);
   }
 
+  .app.dashboard-shell .friend-card-bottom span:last-child {
+    color: var(--text-muted, #726156);
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
   .dashboard-shell .friend-card-bottom {
     gap: 4px;
   }
@@ -1265,6 +1271,15 @@ html:has(.app.dashboard-shell) {
   background: var(--page, #FAF6F0);
 }
 
+.important-date-field {
+  position: relative;
+  min-width: 0;
+}
+
+.important-date-field span {
+  display: none;
+}
+
 @media (max-width: 760px) {
   .dashboard-page .profile-dates {
     max-width: none;
@@ -1288,6 +1303,18 @@ html:has(.app.dashboard-shell) {
     -webkit-appearance: none;
     appearance: none;
     text-align: left;
+  }
+
+  .important-date-field input:not(:focus) + span {
+    position: absolute;
+    inset: 1px 32px 1px 1px;
+    display: flex;
+    align-items: center;
+    padding-left: 12px;
+    background: var(--page, #FAF6F0);
+    border-radius: 4px;
+    color: var(--text-muted, #726156);
+    pointer-events: none;
   }
 
   .date-form input::-webkit-date-and-time-value {
