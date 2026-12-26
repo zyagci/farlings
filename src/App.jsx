@@ -1404,10 +1404,12 @@ const displayedFriends = friends
           <h3>City</h3>
           <p>{[user.user_metadata?.account_city, user.user_metadata?.account_country].filter(Boolean).join(', ') || 'No city set'}</p>
         </div>
-        <button type="button" className="profile-edit-button" disabled={signingOut || friendBusy || profileSaving}
-          onClick={onEditLocation}>
-          {user.user_metadata?.account_city ? 'Change city' : 'Set city'}
-        </button>
+        <div className="settings-controls">
+          <button type="button" className="profile-edit-button" disabled={signingOut || friendBusy || profileSaving}
+            onClick={onEditLocation}>
+            {user.user_metadata?.account_city ? 'Change city' : 'Set city'}
+          </button>
+        </div>
       </div>
 
       <TimezoneSharing userId={userId} busy={signingOut} />
@@ -1864,7 +1866,7 @@ const displayedFriends = friends
                 )}
               </section>
 
-              <section className="profile-section">
+              <section className="profile-section profile-dates">
                 <h2>Important dates</h2>
                 <p>Birthdays, milestones, and little moments to remember.</p>
 
@@ -1878,6 +1880,7 @@ const displayedFriends = friends
                   <input
                     type="text"
                     placeholder="e.g. Birthday"
+                    aria-label="Event title"
                     value={dateForm.title}
                     onChange={event =>
                       setDateForm({ ...dateForm, title: event.target.value })
@@ -1886,6 +1889,7 @@ const displayedFriends = friends
 
                   <input
                     type="date"
+                    aria-label="Event date"
                     value={dateForm.date}
                     onChange={event =>
                       setDateForm({ ...dateForm, date: event.target.value })
@@ -1893,6 +1897,7 @@ const displayedFriends = friends
                   />
                   <input
                     type="time"
+                    aria-label="Event time"
                     value={dateForm.time}
                     onChange={event =>
                       setDateForm({ ...dateForm, time: event.target.value })

@@ -712,7 +712,7 @@ button {
 
 .profile-content {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 32px;
 }
 
@@ -768,16 +768,27 @@ button {
   color: var(--text-muted, #A99A8E);
 }
 
+.profile-dates {
+  min-width: 0;
+  width: 100%;
+  max-width: 550px;
+}
+
 .date-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
   margin-top: 18px;
-  max-width: 420px;
+  width: 100%;
 }
 
+.date-form input[type="time"],
 .date-form input[type="text"],
 .date-form input[type="date"] {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
   padding: 11px 12px;
   border: 1px solid var(--border, #E8DED3);
   border-radius: 5px;
@@ -799,8 +810,14 @@ button {
   max-width: 550px;
 }
 
+.friend-date-item > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .friend-date-item {
   display: flex;
+  gap: 12px;
   justify-content: space-between;
   align-items: center;
   padding: 14px 0;
@@ -819,6 +836,8 @@ button {
 }
 
 .friend-date-item button {
+  flex: 0 0 44px;
+  min-height: 44px;
   border: none;
   background: none;
   color: var(--text-muted, #958579);
@@ -1583,21 +1602,6 @@ button {
     letter-spacing: 0.5px;
   }
 }
-.date-form input[type="time"] {
-  width: 100%;
-  padding: 12px 14px;
-  background: var(--surface, #FFFDF9);
-  border: 1px solid var(--border, #E8DED3);
-  border-radius: 6px;
-  color: var(--text, #49382F);
-  font-family: 'DM Sans', sans-serif;
-  font-size: 14px;
-  outline: none;
-  cursor: pointer;
-  color-scheme: light;
-  box-sizing: border-box;
-}
-
 .date-form input[type="time"]:focus {
   border-color: var(--accent, #D98560);
   box-shadow: 0 0 0 2px rgba(217, 133, 96, 0.12);

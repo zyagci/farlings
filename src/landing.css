@@ -345,7 +345,7 @@
 
 @media (max-width: 760px) {
   .landing-page {
-    --landing-section-space: 32px;
+    --landing-section-space: clamp(52px, 14vw, 68px);
     --landing-panel-space: 15px;
   }
 
@@ -356,7 +356,7 @@
   .landing-hero,
   .landing-feature {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: 32px;
   }
 
   .landing-feature-reverse :is(.landing-feature-copy, .landing-feature-example) {
