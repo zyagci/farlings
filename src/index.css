@@ -11,8 +11,8 @@ html {
 body {
   min-width: 320px;
   min-height: 100vh;
-  background: #FAF6F0;
-  color: #49382F;
+  background: var(--page, #FAF6F0);
+  color: var(--text, #49382F);
   font-family: 'DM Sans', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -28,4 +28,39 @@ h2,
 h3 {
   font-family: 'Fraunces', serif;
   font-weight: 500;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #171514;
+  --surface: #2C2522;
+  --border: #88776E;
+  --text: #FFF9F3;
+  --text-muted: #F0E2DA;
+  --text-subtle: #DFCFC5;
+  --accent: #FFB286;
+  --accent-hover: #FFC6A5;
+  --accent-text: #FFD5BB;
+  --on-accent: #20130E;
+  --accent-surface: #5C3B2E;
+  --accent-surface-hover: #734D3D;
+  --accent-border: #D29475;
+  --hover-surface: #453832;
+  --control-surface: #4A3D37;
+  --danger-surface: #581F23;
+  --danger-text: #FFD0CC;
+  --success-text: #BEF7CE;
+  --map-water: #242424;
+  --tooltip-surface: #FFF9F3;
+  --tooltip-text: #171514;
+  --soft-shadow: #00000066;
+}
+
+[data-theme="dark"] :is(input, textarea)::placeholder {
+  color: var(--text-subtle);
+  opacity: 1;
+}
+
+[data-theme="dark"] :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
 }

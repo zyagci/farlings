@@ -2,7 +2,7 @@ import {
   changeFriends, changeMemberships, deleteFriend, mapFriend, mapFriendDate, saveFriend, snapshot,
 } from './friendChanges'
 import { supabase } from './supabaseClient'
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { findFriendLocations } from './friendLocations'
 import moment from 'moment-timezone'
 import './App.css'
@@ -30,25 +30,26 @@ const initialFriends = [
   },
 ]
 
-const friendColors = [
-  '#D98560', // Terracotta
-  '#B98568', // Clay
-  '#82977C', // Sage
-  '#7895B2', // Dusty blue
-  '#A28AB5', // Lavender
-  '#C78391', // Dusty rose
-  '#78A99A', // Seafoam
-  '#B49A67', // Mustard
+const brightFriendColors = {
+  '#D98560': '#FF956B', // Terracotta
+  '#B98568': '#E6AA7D', // Clay
+  '#82977C': '#B3DC91', // Sage
+  '#7895B2': '#78C4FF', // Dusty blue
+  '#A28AB5': '#CF9BFF', // Lavender
+  '#C78391': '#FF8FAC', // Dusty rose
+  '#78A99A': '#6CEAC6', // Seafoam
+  '#B49A67': '#F4CD63', // Mustard
+  '#C49A7A': '#F5D1AD', // Sand
+  '#9B806B': '#C99B81', // Mocha
+  '#A3A875': '#D6E47B', // Olive
+  '#6F8990': '#69D6E7', // Slate teal
+  '#C28DAD': '#F4A6D9', // Mauve
+  '#D49B78': '#FFB991', // Peach
+  '#8E9DBB': '#A6B2FF', // Periwinkle
+  '#A68C78': '#D0B8AD', // Taupe
+}
 
-  '#C49A7A', // Sand
-  '#9B806B', // Mocha
-  '#A3A875', // Olive
-  '#6F8990', // Slate teal
-  '#C28DAD', // Mauve
-  '#D49B78', // Peach
-  '#8E9DBB', // Periwinkle
-  '#A68C78', // Taupe
-]
+const friendColors = Object.keys(brightFriendColors)
 
 const emptyForm = {
   name: '',
@@ -100,7 +101,14 @@ function getZonedDateTime(year, month, day, hour, minute, timezone) {
 
 function App() {
   const [user, setUser] = useState(undefined)
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('farlings:theme') === 'dark')
   const [editingLocationFor, setEditingLocationFor] = useState(null)
+
+  useLayoutEffect(() => {
+    const theme = darkMode ? 'dark' : 'light'
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem('farlings:theme', theme)
+  }, [darkMode])
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -123,14 +131,22 @@ function App() {
         setEditingLocationFor(null)
       }}
     />
-  ) : <Account key={user.id} user={user} onEditLocation={() => setEditingLocationFor(user.id)} />
+  ) : (
+    <Account key={user.id} user={user} onEditLocation={() => setEditingLocationFor(user.id)}
+      darkMode={darkMode} toggleDarkMode={() => setDarkMode(current => !current)} />
+  )
 
   const googleUser = user.app_metadata?.provider === 'google' || user.app_metadata?.providers?.includes('google')
   return googleUser ? <GoogleProfileSetup key={user.id} user={user}>{content}</GoogleProfileSetup> : content
 }
 
-function Account({ user, onEditLocation }) {
+function Account({ user, onEditLocation, darkMode, toggleDarkMode }) {
   const userId = user.id
+  function displayFriendColor(color) {
+    if (!darkMode || !color) return color
+    return brightFriendColors[color.toUpperCase()] ?? `color-mix(in srgb, ${color}, white 35%)`
+  }
+
   const storageKey = 'farlings:' + userId + ':'
   const [currentTime, setCurrentTime] = useState(new Date())
   const [dataLoading, setDataLoading] = useState(true)
@@ -1350,6 +1366,14 @@ const displayedFriends = friends
             year: 'numeric',
           }).format(currentTime)}
         </span>
+        {activePage === 'home' && !selectedFriend && (
+          <button type="button" className="theme-toggle" onClick={toggleDarkMode}
+            aria-label="Dark mode" aria-pressed={darkMode}
+            title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
+            <span className="theme-swatch theme-swatch-light" aria-hidden="true" />
+            <span className="theme-swatch theme-swatch-dark" aria-hidden="true" />
+          </button>
+        )}
         <div
           className="profile-menu"
           onBlur={event => {
@@ -1548,7 +1572,7 @@ const displayedFriends = friends
           <article
             className="friend-card"
             key={friend.id}
-            style={{ '--friend-color': friend.color }}
+            style={{ '--friend-color': displayFriendColor(friend.color) }}
             onClick={() => openFriendProfile(friend.id)}
             role="button"
             tabIndex={0}
@@ -1643,7 +1667,7 @@ const displayedFriends = friends
             >
             <div
               className="upcoming-color"
-              style={{ backgroundColor: date.friendColor }}
+              style={{ backgroundColor: displayFriendColor(date.friendColor) }}
             />
 
             <div className="upcoming-details">
@@ -1740,7 +1764,7 @@ const displayedFriends = friends
                     <article
                       className="friend-card"
                       key={friend.id}
-                      style={{ '--friend-color': friend.color }}
+                      style={{ '--friend-color': displayFriendColor(friend.color) }}
                       onClick={() => {
                         setActivePage('home')
                         setSelectedFriendId(friend.id)
@@ -1875,7 +1899,7 @@ const displayedFriends = friends
 
             <div
               className="profile-heading"
-              style={{ '--friend-color': selectedFriend.color }}
+              style={{ '--friend-color': displayFriendColor(selectedFriend.color) }}
             >
               <div className="profile-identity">
                 <span className="profile-location">
@@ -2102,7 +2126,7 @@ const displayedFriends = friends
         <article
           className="friend-card"
           key={friend.id}
-          style={{ '--friend-color': friend.color }}
+          style={{ '--friend-color': displayFriendColor(friend.color) }}
           onClick={() => openFriendProfile(friend.id)}
           role="button"
           tabIndex={0}
@@ -2227,7 +2251,7 @@ const displayedFriends = friends
                     >
                       <div
                         className="upcoming-color"
-                        style={{ backgroundColor: date.friendColor }}
+                        style={{ backgroundColor: displayFriendColor(date.friendColor) }}
                       />
 
                       <div className="upcoming-details">
@@ -2497,7 +2521,7 @@ const displayedFriends = friends
                       className={`color-option ${
                         form.color === color ? 'selected' : ''
                       }`}
-                      style={{ '--swatch-color': color }}
+                      style={{ '--swatch-color': displayFriendColor(color) }}
                       onClick={() => setForm({ ...form, color })}
                       aria-label={`Choose color ${color}`}
                       aria-pressed={form.color === color}
@@ -2611,7 +2635,7 @@ const displayedFriends = friends
 
                         <span
                           className="group-member-dot"
-                          style={{ backgroundColor: friend.color }}
+                          style={{ backgroundColor: displayFriendColor(friend.color) }}
                         />
 
                         <span>{friend.name}</span>
