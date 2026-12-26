@@ -12,6 +12,7 @@ import LocationSetup from './LocationSetup'
 import { readAccountTimezone } from './accountTimezone'
 import FriendRequests from './FriendRequests'
 import GroupSharing from './GroupSharing'
+import CountrySharing from './CountrySharing'
 import TimezoneSharing from './TimezoneSharing'
 
 const initialFriends = [
@@ -133,8 +134,8 @@ function Account({ user, onEditLocation }) {
   const [dataLoading, setDataLoading] = useState(true)
   const [dataError, setDataError] = useState('')
   const [storedFriends, setFriends] = useState(initialFriends)
-  const [sharedFriendTimezones, setSharedFriendTimezones] = useState({})
-  const [timezonesVersion, setTimezonesVersion] = useState(0)
+  const [sharedFriendDetails, setSharedFriendDetails] = useState({})
+  const [friendDetailsVersion, setFriendDetailsVersion] = useState(0)
   const friends = storedFriends.map(friend => {
     if (friend.isYou) {
       const metadata = user.user_metadata
@@ -150,8 +151,14 @@ function Account({ user, onEditLocation }) {
         }
       }
     }
-    const timezone = sharedFriendTimezones[friend.id]
-    return timezone ? { ...friend, timezone } : friend
+    const shared = sharedFriendDetails[friend.id]
+    if (!shared) return friend
+    return {
+      ...friend,
+      timezone: shared.timezone ?? friend.timezone,
+      city: shared.country && shared.country !== friend.country ? '' : friend.city,
+      country: shared.country ?? friend.country,
+    }
   })
   const ownTimezone = friends.find(friend => friend.isYou)?.timezone ?? initialFriends[0].timezone
   const [groups, setGroups] = useState([])
@@ -248,24 +255,27 @@ function Account({ user, onEditLocation }) {
   useEffect(() => {
     let controller
 
-    async function refreshFriendTimezones() {
+    async function refreshFriendDetails() {
       controller?.abort()
       controller = new AbortController()
       const { signal } = controller
-      const { data, error } = await supabase.rpc('my_friends_shared_timezones').abortSignal(signal)
+      let { data, error } = await supabase.rpc('my_friends_shared_details').abortSignal(signal)
+      if (!signal.aborted && error?.code === 'PGRST202') {
+        ({ data, error } = await supabase.rpc('my_friends_shared_timezones').abortSignal(signal))
+      }
       if (signal.aborted) return
-      setSharedFriendTimezones(error ? {} : Object.fromEntries(
-        data.map(row => [row.friend_row_id, row.timezone])
+      setSharedFriendDetails(error ? {} : Object.fromEntries(
+        data.map(row => [row.friend_row_id, row])
       ))
     }
 
-    refreshFriendTimezones()
-    window.addEventListener('focus', refreshFriendTimezones)
+    refreshFriendDetails()
+    window.addEventListener('focus', refreshFriendDetails)
     return () => {
       controller?.abort()
-      window.removeEventListener('focus', refreshFriendTimezones)
+      window.removeEventListener('focus', refreshFriendDetails)
     }
-  }, [userId, timezonesVersion])
+  }, [userId, friendDetailsVersion])
 
   // The old clockthatgang friends/groups have no owner. Never infer one
   // from the current login or write account data back to those keys.
@@ -1416,6 +1426,7 @@ const displayedFriends = friends
       </div>
 
       <TimezoneSharing userId={userId} busy={signingOut} />
+      <CountrySharing userId={userId} country={user.user_metadata?.account_country} busy={signingOut} />
 
       <div className="setting-item">
         <div>
@@ -2347,7 +2358,7 @@ const displayedFriends = friends
                   if (!friends.some(friend => friend.id === row.id)) {
                     applyFriendChange(null, mapFriend(row))
                   }
-                  setTimezonesVersion(current => current + 1)
+                  setFriendDetailsVersion(current => current + 1)
                 }}
               />
             ) : (

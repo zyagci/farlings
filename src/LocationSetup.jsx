@@ -6,6 +6,7 @@ import './Auth.css'
 export default function LocationSetup({ user, onDone, editing }) {
   const [city, setCity] = useState(user.user_metadata?.account_city || '')
   const [selected, setSelected] = useState(null)
+  const [shareCountry, setShareCountry] = useState(false)
   const [shareTimezone, setShareTimezone] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -47,6 +48,20 @@ export default function LocationSetup({ user, onDone, editing }) {
           const { error } = await supabase.rpc('set_my_shared_timezone', { p_timezone: location.timezone })
           if (error) throw error
         }
+      }
+      if (editing && location) {
+        const { data: shared, error } = await supabase.from('profile_shared_countries')
+          .select('country').eq('user_id', user.id).maybeSingle()
+        if (error && !['PGRST205', '42P01'].includes(error.code)) throw error
+        if (shared && shared.country !== location.country) {
+          const { error } = await supabase.rpc('set_my_shared_country', { p_country: location.country })
+          if (error) throw error
+        }
+      }
+      if (!editing) {
+        const country = shareCountry ? location?.country ?? null : null
+        const { error } = await supabase.rpc('set_my_shared_country', { p_country: country })
+        if (error && (country || error.code !== 'PGRST202')) throw error
       }
       const { data: result, error } = await supabase.auth.updateUser({ data })
       if (error) throw error
@@ -94,6 +109,13 @@ export default function LocationSetup({ user, onDone, editing }) {
               <input type="checkbox" checked={shareTimezone} disabled={busy}
                 onChange={event => setShareTimezone(event.target.checked)} />
               Share my time zone with accepted friends
+            </label>
+          )}
+          {!editing && selected && (
+            <label className="auth-timezone-sharing">
+              <input type="checkbox" checked={shareCountry} disabled={busy}
+                onChange={event => setShareCountry(event.target.checked)} />
+              Share my country ({selected.country}) with accepted friends
             </label>
           )}
           {error && <p className="auth-error" role="alert">{error}</p>}
