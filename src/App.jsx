@@ -5,7 +5,12 @@ import { supabase } from './supabaseClient'
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { findFriendLocations } from './friendLocations'
 import moment from 'moment-timezone'
+import DashboardNavigation from './DashboardNavigation'
+import MeetingPlanner from './MeetingPlanner'
+import LegalLinks from './LegalLinks'
+import { meetingFriendTimezone } from './meetingTimes'
 import './App.css'
+import './Dashboard.css'
 import Auth from './Auth'
 import GoogleProfileSetup from './GoogleProfileSetup'
 import LocationSetup from './LocationSetup'
@@ -140,6 +145,40 @@ function App() {
   return googleUser ? <GoogleProfileSetup key={user.id} user={user}>{content}</GoogleProfileSetup> : content
 }
 
+function UpcomingDateList({ dates, onSelect, displayColor, showEmptyHint = false }) {
+  if (!dates.length) {
+    return (
+      <div className="upcoming-empty">
+        {showEmptyHint ? (
+          <><h3>Nothing coming up just yet.</h3><p>Add birthdays and important dates from a friend’s profile and they will appear here.</p></>
+        ) : 'Nothing coming up just yet.'}
+      </div>
+    )
+  }
+
+  return (
+    <ul className="dashboard-calendar-list">
+      {dates.map(date => (
+        <li key={`${date.friendId}-${date.id}`}>
+          <button type="button" className="dashboard-calendar-row" aria-haspopup="dialog" onClick={() => onSelect(date)}>
+            <span className="dashboard-calendar-date">
+              <span>{date.nextDate.toLocaleDateString('en-US', { month: 'short' })}</span>
+              <strong>{date.nextDate.toLocaleDateString('en-US', { day: 'numeric' })}</strong>
+            </span>
+            <span className="dashboard-calendar-event">
+              <strong>{date.title}</strong>
+              <span><i aria-hidden="true" style={{ backgroundColor: displayColor(date.friendColor) }} />{date.friendName}</span>
+            </span>
+            <span className="dashboard-calendar-countdown">
+              {date.daysUntil === 0 ? 'Today!' : date.daysUntil === 1 ? 'Tomorrow' : `In ${date.daysUntil} days`}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function Account({ user, onEditLocation, darkMode, toggleDarkMode }) {
   const userId = user.id
   function displayFriendColor(color) {
@@ -152,6 +191,7 @@ function Account({ user, onEditLocation, darkMode, toggleDarkMode }) {
   const [dataLoading, setDataLoading] = useState(true)
   const [dataError, setDataError] = useState('')
   const [storedFriends, setFriends] = useState(initialFriends)
+  const [linkedFriendIds, setLinkedFriendIds] = useState(() => new Set())
   const [sharedFriendDetails, setSharedFriendDetails] = useState({})
   const [friendDetailsVersion, setFriendDetailsVersion] = useState(0)
   const friends = storedFriends.map(friend => {
@@ -261,7 +301,6 @@ function Account({ user, onEditLocation, darkMode, toggleDarkMode }) {
   const [profileMessage, setProfileMessage] = useState('')
   const [profileError, setProfileError] = useState('')
   const [profileSaving, setProfileSaving] = useState(false)
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
 
@@ -343,6 +382,7 @@ function Account({ user, onEditLocation, darkMode, toggleDarkMode }) {
           .select(`
             id,
             legacy_id,
+            friend_id,
             name,
             city,
             country,
@@ -376,6 +416,7 @@ function Account({ user, onEditLocation, darkMode, toggleDarkMode }) {
         if (cancelled) return
         if (groupsError) throw groupsError
 
+        setLinkedFriendIds(new Set(savedFriends.filter(friend => friend.friend_id).map(friend => friend.id)))
         const loadedGroups = savedGroups.map(group => ({
           id: group.id,
           legacyId: group.legacy_id,
@@ -453,7 +494,11 @@ function Account({ user, onEditLocation, darkMode, toggleDarkMode }) {
     if (groupInviteToken) return 'groups'
     return sessionStorage.getItem(storageKey + 'active-page') || 'home'
 })
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem(storageKey + 'sidebar-collapsed') === 'true')
+
+  useEffect(() => {
+    localStorage.setItem(storageKey + 'sidebar-collapsed', String(sidebarCollapsed))
+  }, [storageKey, sidebarCollapsed])
   const [selectedFriendId, setSelectedFriendId] = useState(() => {
   const saved = sessionStorage.getItem(storageKey + 'selected-friend')
   return saved ? JSON.parse(saved) : null
@@ -561,6 +606,13 @@ function getLocalTime(timezone) {
     hour12: timeFormat === '12',
   }).format(currentTime)
 }
+function renderCardTime(timezone) {
+  const clock = getLocalTime(timezone)
+  if (timeFormat !== '12') return clock
+  const [digits, meridiem] = clock.trim().split(/\s+/)
+  return <>{digits}{meridiem && <span className="dashboard-card-meridiem"> {meridiem.toUpperCase()}</span>}</>
+}
+
   function getLocalDate(timezone) {
   const options = dateFormat === 'day-first'
     ? {
@@ -1266,148 +1318,29 @@ const displayedFriends = friends
     )
   }
 
+  const dashboardHome = activePage === 'home' && !selectedFriend
+  const navigate = { home: openHome, friends: openFriends, dates: openDates, groups: openGroups, settings: openSettings }
+  const plannerFriends = dashboardHome ? friends.filter(friend => !friend.isYou).map(friend => ({
+    id: friend.id,
+    name: friend.name,
+    color: friend.color,
+    dark: darkMode ? displayFriendColor(friend.color) : friend.color,
+    timezone: meetingFriendTimezone(friend, linkedFriendIds, sharedFriendDetails),
+  })) : []
+  const headerDate = new Intl.DateTimeFormat('en-US', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  }).format(currentTime)
+
   return (
-    <div className={`app ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
-      <aside className="sidebar">
-        <div
-          className="logo"
-          onClick={() => setSidebarCollapsed(prev => !prev)}
-          role="button"
-          tabIndex={0}
-          aria-label="Toggle sidebar"
-          onKeyDown={event => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault()
-              setSidebarCollapsed(prev => !prev)
-            }
-          }}
-        >
-          <h2>farlings</h2>
-        </div>
+    <div className={`app dashboard-shell ${sidebarCollapsed ? 'dashboard-rail' : ''}`}>
+      <DashboardNavigation page={activePage} onNavigate={page => navigate[page]()}
+        collapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed(current => !current)}
+        name={accountName} username={userProfile?.username} initial={accountInitial} dateLabel={headerDate}
+        darkMode={darkMode} onToggleDarkMode={toggleDarkMode} onSignOut={handleSignOut}
+        signingOut={signingOut} signOutDisabled={signingOut || profileSaving || friendBusy} />
 
-        <nav className="navigation">
-          <a
-            href="#"
-            className={`nav-item ${activePage === 'home' ? 'active' : ''}`}
-            onClick={event => {
-              event.preventDefault()
-              openHome()
-            }}
-          >
-            Home
-          </a>
-
-          <a
-            href="#"
-            className={`nav-item ${activePage === 'friends' ? 'active' : ''}`}
-            onClick={event => {
-              event.preventDefault()
-              openFriends()
-            }}
-          >
-            Friends
-          </a>
-
-          <a href="#"
-          className={`nav-item ${activePage === 'dates' ? 'active' : ''}`}
-          onClick={event => {
-            event.preventDefault()
-            openDates()
-          }}
-        >
-          Dates & Countdowns
-        </a>
-
-          <a
-            href="#"
-            className={`nav-item ${activePage === 'groups' ? 'active' : ''}`}
-            onClick={event => {
-              event.preventDefault()
-              openGroups()
-            }}
-          >
-            Groups
-          </a>
-        </nav>
-
-        
-
-        <div className="sidebar-bottom">
-          <a
-          href="#"
-          className={`nav-item ${activePage === 'settings' ? 'active' : ''}`}
-          onClick={event => {
-            event.preventDefault()
-            openSettings()
-          }}
-        >
-          Settings
-        </a>
-          <a
-            href="https://buymeacoffee.com/zyagci"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="coffee-link"
-          >
-            Buy me a coffee ☕
-          </a>
-        </div>
-      </aside>
-      
-      
-
-      <main className="main-content">
-        <header className="topbar">
-        <span>
-          {new Intl.DateTimeFormat('en-US', {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-          }).format(currentTime)}
-        </span>
-        {activePage === 'home' && !selectedFriend && (
-          <button type="button" className="theme-toggle" onClick={toggleDarkMode}
-            aria-label="Dark mode" aria-pressed={darkMode}
-            title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
-            <span className="theme-swatch theme-swatch-light" aria-hidden="true" />
-            <span className="theme-swatch theme-swatch-dark" aria-hidden="true" />
-          </button>
-        )}
-        <div
-          className="profile-menu"
-          onBlur={event => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setProfileMenuOpen(false)
-          }}
-          onKeyDown={event => {
-            if (event.key === 'Escape' && profileMenuOpen) {
-              setProfileMenuOpen(false)
-              event.currentTarget.querySelector('button').focus()
-            }
-          }}
-        >
-          <button
-            type="button"
-            className="profile"
-            onClick={() => setProfileMenuOpen(open => !open)}
-            aria-label="Account options"
-            aria-expanded={profileMenuOpen}
-            aria-controls="profile-options"
-          >
-            {accountInitial}
-          </button>
-          <div id="profile-options" className="profile-menu-options" hidden={!profileMenuOpen}>
-            <button
-              type="button"
-              className="profile-logout"
-              onClick={handleSignOut}
-              aria-disabled={signingOut || profileSaving || friendBusy}
-            >
-              {signingOut ? 'Logging out…' : 'Log out'}
-            </button>
-          </div>
-        </div>
-      </header>
+      <main className={`main-content dashboard-content ${dashboardHome ? 'dashboard-home-main' : ''}`}>
+        <div className={dashboardHome ? 'dashboard-home' : 'dashboard-page'}>
         {signOutError && <p className="profile-error" role="alert">{signOutError}</p>}
 
         {activePage === 'settings' ? (
@@ -1511,6 +1444,7 @@ const displayedFriends = friends
       {profileError && <p className="profile-error">{profileError}</p>}
       {profileMessage && <p className="profile-message">{profileMessage}</p>}
     </div>
+    <LegalLinks />
   </section>
 ) : activePage === 'map' ? (
   <FriendsMap markers={mapMarkers} onHome={openHome} onFriends={openFriends} />
@@ -1527,34 +1461,37 @@ const displayedFriends = friends
       </div>
 
       <div className="friend-request-actions">
-        <button className="cancel-button" disabled={friendBusy} onClick={() => {
+        <button type="button" className="cancel-button" disabled={friendBusy} onClick={() => {
           openAddModal()
           setShowFriendRequests(true)
         }}>
           Friend requests
         </button>
-        <button className="add-button" onClick={openAddModal}>
+        <button type="button" className="add-button" disabled={friendBusy} onClick={openAddModal}>
           + Add a friend
         </button>
       </div>
     </div>
 
     <div className="friend-controls">
-      <input
-        type="search"
-        placeholder="Search people or places..."
-        value={searchQuery}
-        onChange={event => setSearchQuery(event.target.value)}
-      />
+      <label className="friends-filter">
+        <span>Search friends</span>
+        <input
+          type="search"
+          placeholder="Name or place"
+          value={searchQuery}
+          onChange={event => setSearchQuery(event.target.value)}
+        />
+      </label>
 
-      <select
-        value={sortOrder}
-        onChange={event => setSortOrder(event.target.value)}
-      >
-        <option value="default">Default order</option>
-        <option value="alphabetical">Name (A–Z)</option>
-        <option value="recent">Recently added</option>
-      </select>
+      <label className="friends-filter">
+        <span>Sort by</span>
+        <select value={sortOrder} onChange={event => setSortOrder(event.target.value)}>
+          <option value="default">Default order</option>
+          <option value="alphabetical">Name (A–Z)</option>
+          <option value="recent">Recently added</option>
+        </select>
+      </label>
     </div>
 
     <p className="section-subtitle">
@@ -1607,7 +1544,7 @@ const displayedFriends = friends
             </div>
 
             <div className="friend-card-clock">
-              {getLocalTime(friend.timezone)}
+              {renderCardTime(friend.timezone)}
             </div>
 
             <div className="friend-card-bottom">
@@ -1641,61 +1578,7 @@ const displayedFriends = friends
       </p>
     </div>
 
-    <div className="upcoming-list dates-list">
-      {upcomingDates.length === 0 ? (
-        <div className="upcoming-empty">
-          <h3>Nothing coming up just yet.</h3>
-          <p>
-            Add birthdays and important dates from a friend's profile
-            and they will appear here.
-          </p>
-        </div>
-      ) : (
-        upcomingDates.map(date => (
-          <div
-              className="upcoming-item"
-              key={`${date.friendId}-${date.id}`}
-              onClick={() => setSelectedDate(date)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={event => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  setSelectedDate(date)
-                }
-              }}
-            >
-            <div
-              className="upcoming-color"
-              style={{ backgroundColor: displayFriendColor(date.friendColor) }}
-            />
-
-            <div className="upcoming-details">
-              <h3>{date.title}</h3>
-              <p>{date.friendName}</p>
-            </div>
-
-            <div className="upcoming-date">
-              <strong>
-                {date.nextDate.toLocaleDateString('en-US', {
-                  day: 'numeric',
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </strong>
-
-              <span>
-                {date.daysUntil === 0
-                  ? 'Today!'
-                  : date.daysUntil === 1
-                    ? 'Tomorrow'
-                    : `In ${date.daysUntil} days`}
-              </span>
-            </div>
-          </div>
-        ))
-      )}
-    </div>
+    <UpcomingDateList dates={upcomingDates} onSelect={setSelectedDate} displayColor={displayFriendColor} showEmptyHint />
   </section>
 ) : activePage === 'groups' ? (
           selectedGroup ? (
@@ -1803,7 +1686,7 @@ const displayedFriends = friends
                       </div>
 
                       <div className="friend-card-clock">
-                        {getLocalTime(friend.timezone)}
+                        {renderCardTime(friend.timezone)}
                       </div>
 
                       <div className="friend-card-bottom">
@@ -2163,7 +2046,7 @@ const displayedFriends = friends
           </div>
 
           <div className="friend-card-clock">
-            {getLocalTime(friend.timezone)}
+            {renderCardTime(friend.timezone)}
           </div>
 
           <div className="friend-card-bottom">
@@ -2175,41 +2058,23 @@ const displayedFriends = friends
     </div>
   )}
 </section>
-        <section className="timezone-overview">
-          <div className="section-heading">
             <div>
-              <h2>Your world, connected.</h2>
-              <p className="section-subtitle">
-                A little snapshot of your time-zone spread.
-              </p>
+              <MeetingPlanner friends={plannerFriends} groups={groups} ownTimezone={ownTimezone}
+                timeFormat={timeFormat} onViewMap={() => setActivePage('map')} />
+              <details className="dashboard-world-stats">
+                <summary>Your world, connected</summary>
+                <div className="timezone-stats">
+                  {[
+                    [timezoneStats.zones, 'Time zones'],
+                    [timezoneStats.ahead, 'Ahead of you'],
+                    [timezoneStats.behind, 'Behind you'],
+                    [timezoneStats.same, 'Same time'],
+                  ].map(([value, label]) => (
+                    <div className="timezone-stat" key={label}><strong>{value}</strong><span>{label}</span></div>
+                  ))}
+                </div>
+              </details>
             </div>
-            <button type="button" className="cancel-button" onClick={() => setActivePage('map')}>
-              View friends map
-            </button>
-          </div>
-
-          <div className="timezone-stats">
-            <div className="timezone-stat">
-              <strong>{timezoneStats.zones}</strong>
-              <span>Time zones</span>
-            </div>
-
-            <div className="timezone-stat">
-              <strong>{timezoneStats.ahead}</strong>
-              <span>Ahead of you</span>
-            </div>
-
-            <div className="timezone-stat">
-              <strong>{timezoneStats.behind}</strong>
-              <span>Behind you</span>
-            </div>
-
-            <div className="timezone-stat">
-              <strong>{timezoneStats.same}</strong>
-              <span>Same time</span>
-            </div>
-          </div>
-        </section>
             <section className="upcoming-section">
               <div className="section-heading">
                 <div>
@@ -2229,59 +2094,11 @@ const displayedFriends = friends
               </a>
               </div>
 
-              <div className="upcoming-list">
-                {upcomingDates.length === 0 ? (
-                  <div className="upcoming-empty">
-                    Nothing coming up just yet.
-                  </div>
-                ) : (
-                  upcomingDates.map(date => (
-                    <div
-                      className="upcoming-item"
-                      key={`${date.friendName}-${date.id}`}
-                      onClick={() => setSelectedDate(date)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={event => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault()
-                          setSelectedDate(date)
-                        }
-                      }}
-                    >
-                      <div
-                        className="upcoming-color"
-                        style={{ backgroundColor: displayFriendColor(date.friendColor) }}
-                      />
-
-                      <div className="upcoming-details">
-                        <h3>{date.title}</h3>
-                        <p>{date.friendName}</p>
-                      </div>
-
-                      <div className="upcoming-date">
-                        <strong>
-                          {date.nextDate.toLocaleDateString('en-US', {
-                            day: 'numeric',
-                            month: 'short',
-                          })}
-                        </strong>
-
-                        <span>
-                          {date.daysUntil === 0
-                            ? 'Today!'
-                            : date.daysUntil === 1
-                              ? 'Tomorrow'
-                              : `In ${date.daysUntil} days`}
-                        </span>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
+              <UpcomingDateList dates={upcomingDates} onSelect={setSelectedDate} displayColor={displayFriendColor} />
             </section>
           </>
         )}
+        </div>
       </main>
     {/* COUNTDOWN MODAL */}
 
@@ -2294,11 +2111,11 @@ const displayedFriends = friends
       }
     }}
   >
-    <div className="friend-modal">
+    <div className="friend-modal" role="dialog" aria-modal="true" aria-labelledby="countdown-title">
       <div className="modal-heading">
         <div>
           <p className="welcome-note">COUNTING DOWN TO</p>
-          <h2>{selectedDate.title}</h2>
+          <h2 id="countdown-title">{selectedDate.title}</h2>
           <p>
           For {selectedDate.friendName}
           {selectedDate.timezone && (
@@ -2444,6 +2261,7 @@ const displayedFriends = friends
                 busy={friendBusy}
                 setBusy={setFriendBusy}
                 onAccept={row => {
+                  setLinkedFriendIds(current => new Set(current).add(row.id))
                   if (!friends.some(friend => friend.id === row.id)) {
                     applyFriendChange(null, mapFriend(row))
                   }

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Terms for using farlings to keep in touch and plan time with friends." />
+    <title>Terms of Service · farlings</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/index.css" />
+    <link rel="stylesheet" href="/src/legal.css" />
+    <script>
+      (() => {
+        let savedTheme
+        try { savedTheme = localStorage.getItem('farlings:theme') } catch { /* Browser storage is optional on this page. */ }
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : systemTheme
+      })()
+    </script>
+  </head>
+  <body class="legal-page">
+    <header class="legal-header">
+      <a href="/" class="legal-brand">farlings</a>
+      <a href="/" class="legal-back">Back to farlings</a>
+    </header>
+    <main class="legal-content">
+      <header class="legal-intro">
+        <h1>Terms of Service</h1>
+        <p>These terms cover how you use farlings to keep track of friends, dates, and plans across time zones.</p>
+      </header>
+      <section>
+        <h2>Your account</h2>
+        <p>Use an account you control, keep your sign-in credentials private, and choose a display name and username that do not impersonate someone else. Using Google Sign-In is optional. Google’s own terms apply to your Google account.</p>
+      </section>
+      <section>
+        <h2>Friends, groups, and invitations</h2>
+        <p>Only enter or share information about others that you have permission to use. Use friend and group invitations for people you intend to connect with. Do not use farlings to spam, harass, impersonate, expose private information, or access someone else’s account or records without permission.</p>
+        <p>Share invitation links and meeting links with the intended recipients. A person who receives a forwarded invitation link may be able to use it subject to the link’s restrictions.</p>
+      </section>
+      <section>
+        <h2>Clocks, dates, and meetings</h2>
+        <p>Clocks and meeting comparisons depend on saved time zones and the information people choose to share. Map markers are approximate. Check the date, time zone, and any day rollover before relying on a countdown or meeting time.</p>
+        <p>You can choose to open a prefilled Google Calendar event or authorize farlings to create an event and Meet link in your Google account. Manage events, guests, and conferencing in Google Calendar. When farlings creates an event with Meet, it does not add guests or send invitations.</p>
+      </section>
+      <section>
+        <h2>Other services and changes</h2>
+        <p>Google Calendar, Meet, and Buy Me a Coffee are separate services with their own terms. Available features may change, including when a third-party service changes its access or availability. Using farlings does not require making a contribution.</p>
+      </section>
+      <section>
+        <h2>Privacy</h2>
+        <p>The <a href="/privacy">Privacy Policy</a> explains how account information, friend and group records, browser storage, and Google data are handled.</p>
+      </section>
+    </main>
+    <footer class="legal-footer">
+      <nav class="legal-links" aria-label="Legal">
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms" aria-current="page">Terms of Service</a>
+      </nav>
+    </footer>
+  </body>
+</html>

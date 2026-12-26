@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="How farlings handles account data, friend sharing, browser storage, and Google Calendar access." />
+    <title>Privacy Policy · farlings</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/index.css" />
+    <link rel="stylesheet" href="/src/legal.css" />
+    <script>
+      (() => {
+        let savedTheme
+        try { savedTheme = localStorage.getItem('farlings:theme') } catch { /* Browser storage is optional on this page. */ }
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : systemTheme
+      })()
+    </script>
+  </head>
+  <body class="legal-page">
+    <header class="legal-header">
+      <a href="/" class="legal-brand">farlings</a>
+      <a href="/" class="legal-back">Back to farlings</a>
+    </header>
+    <main class="legal-content">
+      <header class="legal-intro">
+        <h1>Privacy Policy</h1>
+        <p>farlings helps you keep up with friends across time zones, remember important dates, and find a time to meet.</p>
+      </header>
+
+      <section>
+        <h2>Information farlings handles</h2>
+        <ul>
+          <li><strong>Account and profile.</strong> Email registration collects your email address, password, display name, and username. Supabase Auth processes your sign-in credentials and account session. farlings uses your account ID to keep your records associated with your account.</li>
+          <li><strong>Time zone and location.</strong> The app can use your browser’s time zone to set your initial clock. If you choose a city, farlings saves the city, country, and time zone in your account. City lookup runs on your device using a bundled city list.</li>
+          <li><strong>Friends, groups, and dates.</strong> farlings stores the friend names, locations, time zones, colors, favorites, notes, birthdays, and other dates you save. It also stores group names and descriptions, membership, friend requests, and invitation details such as invite codes, status, and redemption.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>What other people can see</h2>
+        <p>People can use your username to send a friend request or group invitation. Request participants can see the usernames involved. An accepted friend connection creates an entry with the other person’s display name. Your time zone and country are available to connected friends when the corresponding setting is enabled. During city setup, time zone sharing starts checked and country sharing starts unchecked. You can change both in Settings. The sharing controls do not publish your account city.</p>
+        <p>Invited people can see the group name and owner’s username. Members of a shared group can see its name, description, and the usernames of account members. Your personal friend notes and dates are not included in shared group views.</p>
+      </section>
+
+      <section id="google-data">
+        <h2>Google Sign-In, Calendar, and Meet</h2>
+        <p><strong>Google Sign-In.</strong> If you sign in with Google, Google provides Supabase with information to identify your account, including a Google account identifier, email address, and basic profile details. farlings uses that information to sign you in and may use your Google profile name to prefill your display name. Calendar authorization is separate from Google Sign-In.</p>
+        <p><strong>Create Google Meet.</strong> If you choose this action, farlings requests access to events on calendars you own. It uses that access to create an event on the authorized account’s primary calendar with your selected title, start time, end time, and time zone, and request a Meet conference. It reads the event it created to check conference status and display the event and video links. Google may return the event ID and organizer’s email; farlings uses them to check the same event and help you reconnect to the same Google account. The app does not list your existing calendar events, add guests, or send invitation emails.</p>
+        <p>The Calendar access token is used in browser memory for the request. farlings does not save it in browser storage or Supabase. Event and conference details returned by Google are held in the planner’s temporary browser state; farlings does not save those details in Supabase. The calendar event and conference are stored by Google. If you copy a Meet link, you decide who receives it.</p>
+        <p><strong>Open in Google Calendar.</strong> If you choose the option to open a prefilled event, farlings sends the event title, time range, time zone, and a summary that can include selected friends’ names and corresponding times to Google Calendar. You can review and edit the event there before saving it.</p>
+        <p>farlings uses Google user data to provide the sign-in and calendar features described here. It does not sell Google user data or use it for advertising. farlings’ use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
+      </section>
+
+      <section>
+        <h2>Browser storage and service providers</h2>
+        <p>Your browser stores the Supabase sign-in session, display preferences such as theme and clock format, and local drafts or backups of some friend and group changes. Drafts can contain friend details, notes, and dates. The current page and selected friend or group are also stored for your browser session.</p>
+        <p><strong>Supabase</strong> provides authentication and the database. <strong>Vercel</strong> serves the website. <strong>Google</strong> provides Google Sign-In, Calendar, Meet, and Google Fonts. Serving pages and fonts involves ordinary web request information, such as an IP address and browser details. If you follow the optional Buy Me a Coffee link, you leave farlings and that service handles your visit and any contribution.</p>
+      </section>
+
+      <section>
+        <h2>Your choices and data removal</h2>
+        <p>In Settings you can edit your profile and change country or time zone sharing. You can edit or clear friend notes and remove saved friend entries, dates, and groups you own through the relevant screens. farlings does not currently offer self-service account deletion or an automatic expiry setting for account data.</p>
+        <p>Signing out or clearing this site’s browser storage does not delete your account or server records. Clearing browser storage may remove locally saved preferences and drafts. You can <a href="https://myaccount.google.com/connections">remove farlings’ access from your Google Account</a>. Removing access does not delete events already created in Google Calendar. You can manage those events directly in Calendar.</p>
+      </section>
+    </main>
+    <footer class="legal-footer">
+      <nav class="legal-links" aria-label="Legal">
+        <a href="/privacy" aria-current="page">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+      </nav>
+    </footer>
+  </body>
+</html>

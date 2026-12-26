@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import LegalLinks from './LegalLinks'
 import { supabase } from './supabaseClient'
 import { deviceTimezone } from './accountTimezone'
 import { authRedirectUrl, useUsernameCheck } from './signupFields'
@@ -91,7 +92,7 @@ export default function Auth() {
     <div className="auth-page">
       <div className="auth-card">
         <h1>farlings</h1>
-        <p className="auth-subtitle">Bring your world closer.</p>
+        <p className="auth-subtitle">See friends’ local times, remember important dates, and find a time to meet.</p>
 
         {confirmationEmail ? (
           <>
@@ -166,6 +167,7 @@ export default function Auth() {
             </p>
           </>
         )}
+        <LegalLinks />
       </div>
     </div>
   )

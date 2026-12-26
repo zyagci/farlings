@@ -132,7 +132,7 @@ export default function FriendRequests({
             <span>{outgoing ? 'Sent to' : 'From'} @{outgoing ? request.recipient?.username : request.sender?.username}</span>
             {!outgoing && (
               <div className="friend-request-actions">
-                <button type="button" className="profile-edit-button" disabled={busy} onClick={() => respond(request.id, true)}>Accept</button>
+                <button type="button" className="save-button" disabled={busy} onClick={() => respond(request.id, true)}>Accept</button>
                 <button type="button" className="profile-remove-button" disabled={busy} onClick={() => respond(request.id, false)}>Decline</button>
               </div>
             )}
