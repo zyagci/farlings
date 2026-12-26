@@ -27,14 +27,12 @@
 .meeting-people-control,
 .meeting-date-label {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 100%;
   min-width: 0;
   gap: 6px;
   color: var(--text-muted, #76675C);
   font-weight: 600;
-}
-
-.meeting-people-control[hidden] {
-  display: none;
 }
 
 .meeting-people-control {
@@ -49,7 +47,9 @@
 
 .meeting-people summary,
 .meeting-date-label input {
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
   min-width: 0;
   min-height: var(--action-height);
   padding: 8px 10px;
@@ -380,22 +380,39 @@
   .meeting-clock-arrows {
     display: none;
   }
+
+  .meeting-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 14px;
+  }
+
+  .meeting-date-label input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    text-align: left;
+  }
+
+  .meeting-date-label input::-webkit-date-and-time-value {
+    min-width: 0;
+    text-align: left;
+  }
+
+  .meeting-people-control,
+  .meeting-people,
+  .meeting-people-options {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
 }
 
 @media (max-width: 520px) {
-  .meeting-controls,
   .meeting-footer {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
-  }
-
-  .meeting-people-control {
-    max-width: none;
-  }
-
-  .meeting-people-options {
-    width: 100%;
   }
 
   .meeting-footer {

@@ -177,63 +177,67 @@ export default function MeetingPlanner({ friends, groups, ownTimezone, timeForma
       </div>
       <div className="dashboard-meeting">
         <div className="meeting-controls">
-          <div className="meeting-people-control" hidden={!friends.length}>
+          <div className="meeting-people-control">
             <span className="meeting-control-label" id="meeting-people-label">Choose friends</span>
-            <details ref={peopleMenu} className="meeting-people"
-              onToggle={event => { if (!event.currentTarget.open) setSearch('') }}>
-              <summary aria-labelledby="meeting-people-label meeting-people-selection">
-                <span id="meeting-people-selection">
-                  {group?.name ?? (selectedFriends.length ? `${selectedFriends.length} selected` : 'Friends or groups')}
-                </span>
-              </summary>
-              <div className="meeting-people-options">
-                <input type="search" aria-label="Search friends and groups" placeholder="Search friends and groups"
-                  value={search} onChange={event => setSearch(event.target.value)} />
-                <button type="button" className="cancel-button meeting-toggle-all" onClick={() => {
-                  setGroupId('')
-                  setFriendIds(allSelected ? [] : friends.map(friend => friend.id))
-                }}>
-                  {allSelected ? 'Deselect all' : 'Select all'}
-                </button>
-                <div className="meeting-people-results">
-                  {visibleGroups.length > 0 && (
-                    <fieldset>
-                      <legend>Groups</legend>
-                      {visibleGroups.map(option => (
-                        <label key={option.id}>
-                          <input type="checkbox" checked={option.id === groupId}
-                            onChange={event => {
-                              setFriendIds([])
-                              setGroupId(event.target.checked ? option.id : '')
-                            }} />
-                          {option.name}
-                        </label>
-                      ))}
-                    </fieldset>
-                  )}
-                  {visibleFriends.length > 0 && (
-                    <fieldset>
-                      <legend>Friends</legend>
-                      {visibleFriends.map(friend => (
-                        <label key={friend.id}>
-                          <input type="checkbox" checked={(group?.memberIds ?? friendIds).includes(friend.id)}
-                            onChange={event => {
-                              const checked = event.target.checked
-                              const current = group ? group.memberIds.filter(id => friends.some(item => item.id === id)) : friendIds
-                              setGroupId('')
-                              setFriendIds(checked ? [...current, friend.id] : current.filter(id => id !== friend.id))
-                            }} />
-                          {friend.name}
-                        </label>
-                      ))}
-                    </fieldset>
-                  )}
-                  {visibleFriends.length === 0 && visibleGroups.length === 0 && (
-                    <p className="section-subtitle">No matching friends or groups.</p>
-                  )}
+            {friends.length ? (
+              <details ref={peopleMenu} className="meeting-people"
+                onToggle={event => { if (!event.currentTarget.open) setSearch('') }}>
+                <summary aria-labelledby="meeting-people-label meeting-people-selection">
+                  <span id="meeting-people-selection">
+                    {group?.name ?? (selectedFriends.length ? `${selectedFriends.length} selected` : 'Friends or groups')}
+                  </span>
+                </summary>
+                <div className="meeting-people-options">
+                  <input type="search" aria-label="Search friends and groups" placeholder="Search friends and groups"
+                    value={search} onChange={event => setSearch(event.target.value)} />
+                  <button type="button" className="cancel-button meeting-toggle-all" onClick={() => {
+                    setGroupId('')
+                    setFriendIds(allSelected ? [] : friends.map(friend => friend.id))
+                  }}>
+                    {allSelected ? 'Deselect all' : 'Select all'}
+                  </button>
+                  <div className="meeting-people-results">
+                    {visibleGroups.length > 0 && (
+                      <fieldset>
+                        <legend>Groups</legend>
+                        {visibleGroups.map(option => (
+                          <label key={option.id}>
+                            <input type="checkbox" checked={option.id === groupId}
+                              onChange={event => {
+                                setFriendIds([])
+                                setGroupId(event.target.checked ? option.id : '')
+                              }} />
+                            {option.name}
+                          </label>
+                        ))}
+                      </fieldset>
+                    )}
+                    {visibleFriends.length > 0 && (
+                      <fieldset>
+                        <legend>Friends</legend>
+                        {visibleFriends.map(friend => (
+                          <label key={friend.id}>
+                            <input type="checkbox" checked={(group?.memberIds ?? friendIds).includes(friend.id)}
+                              onChange={event => {
+                                const checked = event.target.checked
+                                const current = group ? group.memberIds.filter(id => friends.some(item => item.id === id)) : friendIds
+                                setGroupId('')
+                                setFriendIds(checked ? [...current, friend.id] : current.filter(id => id !== friend.id))
+                              }} />
+                            {friend.name}
+                          </label>
+                        ))}
+                      </fieldset>
+                    )}
+                    {visibleFriends.length === 0 && visibleGroups.length === 0 && (
+                      <p className="section-subtitle">No matching friends or groups.</p>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </details>
+              </details>
+            ) : (
+              <button type="button" className="add-button" onClick={onAddFriend}>+ Add a friend</button>
+            )}
           </div>
           <label className="meeting-date-label">
             <span>Meeting date</span>
@@ -259,24 +263,22 @@ export default function MeetingPlanner({ friends, groups, ownTimezone, timeForma
           <p className="section-subtitle">{date ? 'This date has no local time slots. Choose another date.' : 'Choose a date to set the time.'}</p>
         )}
 
-        <div className="meeting-footer">
-          {hostTime && friends.length > 0 && (
-            <p className="section-subtitle" role="status">
-              {hasMeeting ? (
-                <>
-                  {moment.tz(start, ownTimezone).format('ddd, MMM D')} · {hostTime.clock} your time
-                  {start < currentTime && <strong> · In the past</strong>}
-                </>
-              ) : 'Select at least one friend to plan a call.'}
-            </p>
-          )}
-          {friends.length ? (
+        {friends.length > 0 && (
+          <div className="meeting-footer">
+            {hostTime && (
+              <p className="section-subtitle" role="status">
+                {hasMeeting ? (
+                  <>
+                    {moment.tz(start, ownTimezone).format('ddd, MMM D')} · {hostTime.clock} your time
+                    {start < currentTime && <strong> · In the past</strong>}
+                  </>
+                ) : 'Select at least one friend to plan a call.'}
+              </p>
+            )}
             <button type="button" className="add-button" disabled={!hasMeeting}
               onClick={() => callDialog.current.showModal()}>Plan a call</button>
-          ) : (
-            <button type="button" className="add-button" onClick={onAddFriend}>+ Add a friend</button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <dialog ref={callDialog} className="friend-modal meeting-dialog" aria-labelledby="dashboard-call-heading"
