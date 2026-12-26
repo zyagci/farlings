@@ -29,3 +29,5 @@ Run `npm run lint`, `node --test`, and `npm run build` to verify changes.
 See the [Vercel Vite guide](https://vercel.com/docs/frameworks/frontend/vite) and [Supabase redirect URL guide](https://supabase.com/docs/guides/auth/redirect-urls).
 
 In the Supabase database dashboard, open `connected_friend_details` to inspect accepted connections. It shows the current account display name, the opted-in country and time zone, and the effective clock time zone.
+
+The friends map uses [public-domain Natural Earth coastlines](https://www.naturalearthdata.com/downloads/110m-physical-vectors/), rendered as a local map image.

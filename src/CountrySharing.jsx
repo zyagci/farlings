@@ -47,14 +47,14 @@ export default function CountrySharing({ userId, country, busy }) {
         <p>{country ? 'Only accepted friends can see your shared country.' : 'Set your city to choose a country to share.'}</p>
         {error && <p className="profile-error" role="alert">{error}</p>}
       </div>
-      <div>
+      <div className="settings-controls">
         {sharedCountry === undefined && error && (
           <button type="button" className="profile-edit-button" disabled={busy} onClick={() => {
             setError('')
             setLoadAttempt(attempt => attempt + 1)
           }}>Retry</button>
         )}
-        <label className="account-timezone-opt-in">
+        <label className="settings-checkbox">
           <input type="checkbox" checked={Boolean(sharedCountry)}
             disabled={busy || saving || sharedCountry === undefined || (!country && !sharedCountry)}
             onChange={event => save(event.target.checked)} />

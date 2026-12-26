@@ -72,34 +72,43 @@ export default function TimezoneSharing({ userId, busy }) {
   }
 
   return (
-    <div className="setting-item">
-      <div>
-        <h3>Your account time zone</h3>
-        {error && <p className="profile-error" role="alert">{error}</p>}
-        {(saving || message) && <p className="profile-message" role="status">{saving ? 'Saving…' : message}</p>}
+    <>
+      <div className="setting-item">
+        <div>
+          <h3>Your account time zone</h3>
+          {error && <p className="profile-error" role="alert">{error}</p>}
+          {(saving || message) && <p className="profile-message" role="status">{saving ? 'Saving…' : message}</p>}
+        </div>
+        <div className="settings-controls">
+          {!ready && error && (
+            <button type="button" className="profile-edit-button" disabled={busy} onClick={() => {
+              setError('')
+              setLoadAttempt(current => current + 1)
+            }}>Retry</button>
+          )}
+          <select aria-label="Account time zone" value={selection}
+            disabled={busy || saving || !ready} onChange={event => save(event.target.value, share)}>
+            {!selection && <option value="">Loading…</option>}
+            {selection && !accountTimezones.includes(selection) && <option value={selection}>{selection}</option>}
+            {accountTimezones.map(timezone => (
+              <option key={timezone} value={timezone}>{timezone.replaceAll('_', ' ')}</option>
+            ))}
+          </select>
+        </div>
       </div>
-      <div className="account-timezone-controls">
-        {!ready && error && (
-          <button type="button" className="profile-edit-button" disabled={busy} onClick={() => {
-            setError('')
-            setLoadAttempt(current => current + 1)
-          }}>Retry</button>
-        )}
-        <select aria-label="Account time zone" value={selection}
-          disabled={busy || saving || !ready} onChange={event => save(event.target.value, share)}>
-          {!selection && <option value="">Loading…</option>}
-          {selection && !accountTimezones.includes(selection) && <option value={selection}>{selection}</option>}
-          {accountTimezones.map(timezone => (
-            <option key={timezone} value={timezone}>{timezone.replaceAll('_', ' ')}</option>
-          ))}
-        </select>
-        <label className="account-timezone-opt-in">
-          <input type="checkbox" aria-describedby="account-timezone-visibility" checked={share} disabled={busy || saving || !ready}
-            onChange={event => save(selection, event.target.checked)} />
-          Share with friends
-        </label>
-        <p id="account-timezone-visibility">Only friends you’ve connected with can see your local time.</p>
+      <div className="setting-item">
+        <div>
+          <h3>Time zone sharing</h3>
+          <p id="account-timezone-visibility">Only accepted friends can see your shared time zone.</p>
+        </div>
+        <div className="settings-controls">
+          <label className="settings-checkbox">
+            <input type="checkbox" aria-describedby="account-timezone-visibility" checked={share} disabled={busy || saving || !ready}
+              onChange={event => save(selection, event.target.checked)} />
+            Share my time zone
+          </label>
+        </div>
       </div>
-    </div>
+    </>
   )
 }

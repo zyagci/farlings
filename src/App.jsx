@@ -13,6 +13,8 @@ import { readAccountTimezone } from './accountTimezone'
 import FriendRequests from './FriendRequests'
 import GroupSharing from './GroupSharing'
 import CountrySharing from './CountrySharing'
+import FriendsMap from './FriendsMap'
+import { friendMapMarkers } from './friendMapMarkers'
 import TimezoneSharing from './TimezoneSharing'
 
 const initialFriends = [
@@ -160,6 +162,17 @@ function Account({ user, onEditLocation }) {
       country: shared.country ?? friend.country,
     }
   })
+  const accountMapCity = user.user_metadata?.account_city
+  const accountMapCountry = user.user_metadata?.account_country
+  const accountMapTimezone = readAccountTimezone(user)
+  const mapMarkers = useMemo(() => friendMapMarkers(storedFriends.map(friend => {
+    const country = sharedFriendDetails[friend.id]?.country
+    return country && country !== friend.country ? { ...friend, city: '', country } : friend
+  }), {
+    city: accountMapCity,
+    country: accountMapCountry,
+    timezone: accountMapTimezone,
+  }), [storedFriends, sharedFriendDetails, accountMapCity, accountMapCountry, accountMapTimezone])
   const ownTimezone = friends.find(friend => friend.isYou)?.timezone ?? initialFriends[0].timezone
   const [groups, setGroups] = useState([])
   const [selectedDate, setSelectedDate] = useState(null)
@@ -1475,6 +1488,8 @@ const displayedFriends = friends
       {profileMessage && <p className="profile-message">{profileMessage}</p>}
     </div>
   </section>
+) : activePage === 'map' ? (
+  <FriendsMap markers={mapMarkers} onHome={openHome} onFriends={openFriends} />
 ) : activePage === 'friends' ? (
 
   <section className="friends-page">
@@ -2144,6 +2159,9 @@ const displayedFriends = friends
                 A little snapshot of your time-zone spread.
               </p>
             </div>
+            <button type="button" className="cancel-button" onClick={() => setActivePage('map')}>
+              View friends map
+            </button>
           </div>
 
           <div className="timezone-stats">
