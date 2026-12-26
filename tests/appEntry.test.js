@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { authReturnUrl, initialAuthMode, signedInHomeUrl } from '../src/appEntry.js'
+import { authReturnUrl, initialAuthMode, recoveryMatcher, signedInHomeUrl } from '../src/appEntry.js'
 
 const base = 'https://farlings.example'
 
@@ -30,4 +30,15 @@ test('auth returns to the allowed root while preserving invite parameters', () =
   assert.equal(authReturnUrl(base + '/?friendInvite=friend'), base + '/?friendInvite=friend')
   assert.equal(signedInHomeUrl(base + '/login?groupInvite=group'), base + '/?groupInvite=group')
   assert.equal(signedInHomeUrl(base + '/?groupInvite=group'), null)
+})
+
+test('recovery only accepts the matching callback session once', () => {
+  const href = base + '/?friendInvite=abc#type=recovery&access_token=example'
+  assert.equal(initialAuthMode(href), 'recovery')
+  assert.equal(initialAuthMode(base + '/#error=access_denied&error_code=otp_expired'), 'link-error')
+  assert.equal(recoveryMatcher(href)({ access_token: 'other' }), false)
+  assert.equal(recoveryMatcher(href)(null), false)
+  const matches = recoveryMatcher(href)
+  assert.equal(matches({ access_token: 'example' }), true)
+  assert.equal(matches({ access_token: 'example' }), false)
 })

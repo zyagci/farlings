@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import PasswordRecovery from './PasswordRecovery'
 import LegalLinks from './LegalLinks'
 import { supabase } from './supabaseClient'
 import { deviceTimezone } from './accountTimezone'
@@ -26,15 +27,11 @@ export default function Auth({ initialMode = 'signup' }) {
     if (loading) return
     setError('')
     setNotice('')
-    const address = confirmationEmail || email.trim()
-    if (!emailPattern.test(address)) {
-      setError('Enter your email address above to request a new verification link.')
-      return
-    }
+    if (!confirmationEmail) return
     setLoading(true)
     setResending(true)
     try {
-      const { error } = await resendSignupEmail(supabase, address, authRedirectUrl())
+      const { error } = await resendSignupEmail(supabase, confirmationEmail, authRedirectUrl())
       if (error) throw error
       setNotice('If this address still needs verification, check your inbox and spam folder for a new link.')
     } catch (failure) {
@@ -96,7 +93,8 @@ export default function Auth({ initialMode = 'signup' }) {
       }
     } catch (err) {
       if (err.code === 'email_not_confirmed') {
-        setError('Verify your email before logging in. You can request a new link below.')
+        setConfirmationEmail(email.trim())
+        setPassword('')
       } else if (err.code === 'over_email_send_rate_limit') {
         setError('The email sending limit has been reached. Check your inbox for an earlier confirmation link or try again later.')
       } else {
@@ -126,7 +124,16 @@ export default function Auth({ initialMode = 'signup' }) {
         </header>
         <p className="auth-subtitle">{signingUp ? 'Make a little room for faraway friends.' : 'See friends’ local times, remember important dates, and find a time to meet.'}</p>
 
-        {confirmationEmail ? (
+        {mode === 'link-error' || mode === 'recovery' ? (
+          <>
+            <h2>We couldn’t open this link.</h2>
+            <p className="auth-description">It may have expired or already been used.</p>
+            <p className="auth-switch"><button type="button" onClick={() => setMode('forgot')}>Request a password reset</button></p>
+            <p className="auth-switch"><button type="button" onClick={() => setMode('login')}>Back to login</button></p>
+          </>
+        ) : mode === 'forgot' ? (
+          <PasswordRecovery initialEmail={email} onBack={() => setMode('login')} />
+        ) : confirmationEmail ? (
           <>
             <h2>Verify your email</h2>
             <p className="auth-description">
@@ -155,7 +162,7 @@ export default function Auth({ initialMode = 'signup' }) {
             <form onSubmit={handleSubmit}>
               <label>
                 Email
-                <input type="email" value={email} disabled={resending} onChange={event => {
+                <input type="email" value={email} disabled={loading} onChange={event => {
                     setEmail(event.target.value)
                     setNotice('')
                     setError('')
@@ -177,7 +184,15 @@ export default function Auth({ initialMode = 'signup' }) {
                 {loading && !resending ? 'Please wait…' : signingUp ? 'Send confirmation email' : 'Log in'}
               </button>
             </form>
-            {!signingUp && resendControl}
+            {!signingUp && (
+              <p className="auth-switch auth-forgot">
+                <button type="button" disabled={loading} onClick={() => {
+                  setError('')
+                  setPassword('')
+                  setMode('forgot')
+                }}>Forgot my password?</button>
+              </p>
+            )}
             <p className="auth-switch">
               {signingUp ? 'Already have an account?' : 'Don’t have an account?'}
               <button type="button" disabled={loading} onClick={() => {

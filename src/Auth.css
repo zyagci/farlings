@@ -284,3 +284,18 @@
   margin-top: 10px;
   line-height: 1.45;
 }
+
+.auth-switch.auth-forgot {
+  margin-top: 10px;
+  text-align: right;
+}
+
+.auth-forgot button {
+  padding: 6px 0;
+}
+
+.auth-forgot + .auth-switch {
+  border-top: 1px solid var(--border, #E8DED3);
+  margin-top: 14px;
+  padding-top: 18px;
+}

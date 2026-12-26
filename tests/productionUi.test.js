@@ -46,7 +46,8 @@ test('auth keeps a route home and defers profile fields until confirmation', asy
     assert.match(page, /Continue with Google/)
     assert.doesNotMatch(page, /Choose a username/)
     if (initialMode === 'signup') assert.match(page, /Send confirmation email/)
-    else assert.match(page, /Resend verification email/)
+    else assert.match(page, /Forgot my password/)
+    assert.doesNotMatch(page, /Resend verification email/)
   }
   const user = { user_metadata: {} }
   assert.match(await render('LocationSetup', { user }), /data-theme="dark"/)
@@ -75,4 +76,16 @@ test('planner starts with one selection action and provides a way to add a first
   assert.doesNotMatch(page, />Done<|>Deselect all</)
   assert.match(page, /disabled="">Plan a call/)
   assert.match(page, /11:45 PM/)
+})
+
+test('only verified recovery renders the new password fields', async () => {
+  const request = await render('Auth', { initialMode: 'forgot' })
+  assert.match(request, /Send reset link/)
+  assert.doesNotMatch(request, /type="password"/)
+  const expired = await render('Auth', { initialMode: 'link-error' })
+  assert.match(expired, /Request a password reset/)
+  assert.doesNotMatch(expired, /type="password"/)
+  const reset = await render('PasswordRecovery', { user: { email: 'user@example.com' } })
+  assert.equal(reset.match(/type="password"/g)?.length, 2)
+  assert.match(reset, /Update password/)
 })

@@ -11,6 +11,8 @@ import LegalLinks from './LegalLinks'
 import { meetingFriendTimezone } from './meetingTimes'
 import './App.css'
 import './Dashboard.css'
+import { matchesRecovery } from './appEntry'
+import PasswordRecovery from './PasswordRecovery'
 import Auth from './Auth'
 import LandingPage from './LandingPage'
 import { signedInHomeUrl } from './appEntry'
@@ -108,6 +110,7 @@ function getZonedDateTime(year, month, day, hour, minute, timezone) {
 
 function App({ initialMode }) {
   const [user, setUser] = useState(undefined)
+  const [recoveryUser, setRecoveryUser] = useState(null)
   const [authMode, setAuthMode] = useState(initialMode)
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem('farlings:theme') === 'dark')
   const [editingLocationFor, setEditingLocationFor] = useState(null)
@@ -122,6 +125,7 @@ function App({ initialMode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         const nextUser = session?.user ?? null
+        if (matchesRecovery && matchesRecovery(session)) setRecoveryUser(nextUser.id)
         if (nextUser) {
           const homeUrl = signedInHomeUrl(window.location.href)
           if (homeUrl) window.history.replaceState(window.history.state, '', homeUrl)
@@ -134,6 +138,16 @@ function App({ initialMode }) {
   }, [])
 
   if (user === undefined) return <div className="auth-page" data-theme="dark">Loading farlings...</div>
+  if (user && recoveryUser === user.id) {
+    return (
+      <div className="auth-page" data-theme="dark">
+        <div className="auth-card">
+          <header className="auth-heading"><h1>farlings</h1></header>
+          <PasswordRecovery user={user} onDone={() => setRecoveryUser(null)} />
+        </div>
+      </div>
+    )
+  }
   if (!user) {
     return authMode
       ? <Auth initialMode={authMode} />
