@@ -82,3 +82,18 @@ export function meetingFriendTimezone(friend, linkedFriendIds, sharedFriendDetai
   const timezone = linkedFriendIds.has(friend.id) ? sharedFriendDetails[friend.id]?.timezone : friend.timezone
   return timezone && moment.tz.zone(timezone) ? timezone : null
 }
+
+// Keep the host's wall time when changing dates. A skipped hour advances
+// to the next available slot. Prefer the same offset during a repeated hour.
+export function matchingSlot(slots, zone, previous) {
+  const prior = previous == null ? null : moment.tz(previous, zone)
+  const target = prior?.format('HH:mm') ?? '18:00'
+  let fallback = -1
+  for (const [index, timestamp] of slots.entries()) {
+    const local = moment.tz(timestamp, zone)
+    const clock = local.format('HH:mm')
+    if (clock === target && (!prior || local.utcOffset() === prior.utcOffset())) return index
+    if (fallback < 0 && clock >= target) fallback = index
+  }
+  return fallback < 0 ? slots.length - 1 : fallback
+}

@@ -74,7 +74,7 @@ export default function LocationSetup({ user, onDone, editing }) {
   }
 
   return (
-    <div className="auth-page">
+    <div className="auth-page" data-theme={editing ? undefined : 'dark'}>
       <div className="auth-card">
         <h1>farlings</h1>
         <p className="auth-subtitle">Bring your world closer.</p>

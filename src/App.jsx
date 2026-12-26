@@ -133,11 +133,11 @@ function App({ initialMode }) {
     return () => subscription.unsubscribe()
   }, [])
 
-  if (user === undefined) return <div className="auth-page">Loading farlings...</div>
+  if (user === undefined) return <div className="auth-page" data-theme="dark">Loading farlings...</div>
   if (!user) {
     return authMode
       ? <Auth initialMode={authMode} />
-      : <LandingPage darkMode={darkMode} onToggleTheme={() => setDarkMode(current => !current)} />
+      : <LandingPage />
   }
 
   const editing = editingLocationFor === user.id
@@ -157,7 +157,10 @@ function App({ initialMode }) {
   )
 
   const googleUser = user.app_metadata?.provider === 'google' || user.app_metadata?.providers?.includes('google')
-  return googleUser ? <GoogleProfileSetup key={user.id} user={user}>{content}</GoogleProfileSetup> : content
+  const emailProfilePending = user.user_metadata?.profile_setup_pending === true
+  return googleUser || emailProfilePending
+    ? <GoogleProfileSetup key={user.id} user={user} emailProfilePending={emailProfilePending}>{content}</GoogleProfileSetup>
+    : content
 }
 
 function UpcomingDateList({ dates, onSelect, displayColor, showEmptyHint = false }) {
@@ -576,9 +579,13 @@ const [selectedGroupId, setSelectedGroupId] = useState(() => {
     return () => clearInterval(timer)
   }, [])
 
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [activePage, selectedFriendId, selectedGroupId])
+
   useEffect(() => {
-  sessionStorage.setItem(storageKey + 'active-page', activePage)
-}, [storageKey, activePage])
+    sessionStorage.setItem(storageKey + 'active-page', activePage)
+  }, [storageKey, activePage])
 
   useEffect(() => {
     sessionStorage.setItem(
@@ -1411,13 +1418,15 @@ const displayedFriends = friends
           <h3>Clock format</h3>
           <p>Choose between 12-hour and 24-hour time.</p>
         </div>
-        <select
-          value={timeFormat}
-          onChange={event => setTimeFormat(event.target.value)}
-        >
-          <option value="12">12-hour (3:45 PM)</option>
-          <option value="24">24-hour (15:45)</option>
-        </select>
+        <div className="settings-controls">
+          <select aria-label="Clock format"
+            value={timeFormat}
+            onChange={event => setTimeFormat(event.target.value)}
+          >
+            <option value="12">12-hour (3:45 PM)</option>
+            <option value="24">24-hour (15:45)</option>
+          </select>
+        </div>
       </div>
 
       <div className="setting-item">
@@ -1425,13 +1434,15 @@ const displayedFriends = friends
           <h3>Date format</h3>
           <p>Choose how dates appear throughout your world.</p>
         </div>
-        <select
-          value={dateFormat}
-          onChange={event => setDateFormat(event.target.value)}
-        >
-          <option value="day-first">Day first (22 Dec)</option>
-          <option value="month-first">Month first (Dec 22)</option>
-        </select>
+        <div className="settings-controls">
+          <select aria-label="Date format"
+            value={dateFormat}
+            onChange={event => setDateFormat(event.target.value)}
+          >
+            <option value="day-first">Day first (22 Dec)</option>
+            <option value="month-first">Month first (Dec 22)</option>
+          </select>
+        </div>
       </div>
     </div>
 
@@ -1978,7 +1989,7 @@ const displayedFriends = friends
     </div>
 
     <button
-      className="see-all"
+      className="cancel-button"
       onClick={openFriends}
     >
       View all friends →
@@ -2057,7 +2068,7 @@ const displayedFriends = friends
   )}
 </section>
             <MeetingPlanner friends={plannerFriends} groups={groups} ownTimezone={ownTimezone}
-              timeFormat={timeFormat} onViewMap={() => setActivePage('map')} />
+              timeFormat={timeFormat} currentTime={currentTime} onAddFriend={openAddModal} onViewMap={() => setActivePage('map')} />
             <section className="upcoming-section">
               <div className="section-heading">
                 <div>
@@ -2066,15 +2077,9 @@ const displayedFriends = friends
                     Little moments worth remembering.
                   </p>
                 </div>
-                <a href="#"
-                className="see-all"
-                onClick={event => {
-                  event.preventDefault()
-                  openDates()
-                }}
-              >
-                See all dates →
-              </a>
+                <button type="button" className="cancel-button" onClick={openDates}>
+                  See all dates →
+                </button>
               </div>
 
               <UpcomingDateList dates={upcomingDates} onSelect={setSelectedDate} displayColor={displayFriendColor} />

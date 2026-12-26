@@ -29,7 +29,9 @@ h3 {
   font-family: 'Fraunces', serif;
   font-weight: 500;
 }
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+.landing-theme[data-theme="dark"],
+.auth-page[data-theme="dark"] {
   color-scheme: dark;
   --page: #171514;
   --surface: #2C2522;

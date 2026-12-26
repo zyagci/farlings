@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { localMeetingTime, meetingCalendarFile, meetingFriendTimezone, meetingSlots } from '../src/meetingTimes.js'
+import { matchingSlot, localMeetingTime, meetingCalendarFile, meetingFriendTimezone, meetingSlots } from '../src/meetingTimes.js'
 
 test('linked friends use only the current shared time zone', () => {
   const friend = { id: 'linked', timezone: 'Europe/Istanbul' }
@@ -36,4 +36,23 @@ test('production calendar export records the exact selected UTC time through a D
   assert.match(file, /DTSTART:20251102T053000Z\r\nDTEND:20251102T063000Z/)
   assert.ok(file.includes('SUMMARY:Coffee\\, together'))
   assert.ok(file.includes('DESCRIPTION:First line\\nSecond line'))
+})
+
+test('changing meeting dates keeps local time across offset changes and handles skipped times', () => {
+  const zone = 'America/New_York'
+  const slots = meetingSlots('2025-03-09', zone)
+  const chosen = prior => slots[matchingSlot(slots, zone, prior)]
+  assert.equal(chosen(null), Date.parse('2025-03-09T22:00Z'))
+  assert.equal(chosen(Date.parse('2025-03-08T20:15Z')), Date.parse('2025-03-09T19:15Z'))
+  assert.equal(chosen(Date.parse('2025-03-08T07:15Z')), Date.parse('2025-03-09T07:00Z'))
+  assert.equal(matchingSlot([], zone, null), -1)
+})
+
+test('both occurrences of a repeated local time stay selectable', () => {
+  const zone = 'America/New_York'
+  const slots = meetingSlots('2025-11-02', zone)
+  for (const instant of ['2025-11-02T05:30Z', '2025-11-02T06:30Z']) {
+    const time = Date.parse(instant)
+    assert.equal(slots[matchingSlot(slots, zone, time)], time)
+  }
 })

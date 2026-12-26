@@ -2,7 +2,7 @@ import { useState } from 'react'
 import LegalLinks from './LegalLinks'
 import { supabase } from './supabaseClient'
 import { deviceTimezone } from './accountTimezone'
-import { authRedirectUrl, useUsernameCheck } from './signupFields'
+import { authRedirectUrl } from './signupFields'
 import './Auth.css'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -11,16 +11,13 @@ export default function Auth({ initialMode = 'signup' }) {
   const [mode, setMode] = useState(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [displayName, setDisplayName] = useState('')
-  const [username, setUsername] = useState('')
   const [error, setError] = useState('')
   const [confirmationEmail, setConfirmationEmail] = useState('')
   const [loading, setLoading] = useState(false)
 
   const signingUp = mode === 'signup'
-  const usernameCheck = useUsernameCheck(username, signingUp)
   const validEmail = emailPattern.test(email.trim())
-  const canSignUp = displayName.trim() && usernameCheck.status === 'available' && validEmail && password.length >= 6
+  const canSignUp = validEmail && password.length >= 6
 
   async function signInWithGoogle() {
     if (loading) return
@@ -46,15 +43,6 @@ export default function Auth({ initialMode = 'signup' }) {
 
     try {
       if (signingUp) {
-        // Recheck at registration in case availability changed while filling in the form.
-        const { data: available, error: checkError } = await supabase
-          .rpc('is_username_available', { candidate_username: username })
-        if (checkError) throw checkError
-        if (!available) {
-          usernameCheck.markTaken()
-          return
-        }
-
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -63,8 +51,7 @@ export default function Auth({ initialMode = 'signup' }) {
             data: {
               timezone: deviceTimezone(),
               location_setup_pending: true,
-              display_name: displayName.trim(),
-              username,
+              profile_setup_pending: true,
             },
           },
         })
@@ -89,10 +76,13 @@ export default function Auth({ initialMode = 'signup' }) {
   }
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <h1><a className="auth-home-link" href="/">farlings</a></h1>
-        <p className="auth-subtitle">See friends’ local times, remember important dates, and find a time to meet.</p>
+    <div className="auth-page" data-theme="dark">
+      <div className={signingUp ? 'auth-card auth-card-signup' : 'auth-card'}>
+        <header className="auth-heading">
+          <h1><a href="/">farlings</a></h1>
+          <a className="auth-home-link" href="/">← Home</a>
+        </header>
+        <p className="auth-subtitle">{signingUp ? 'Make a little room for faraway friends.' : 'See friends’ local times, remember important dates, and find a time to meet.'}</p>
 
         {confirmationEmail ? (
           <>
@@ -115,36 +105,13 @@ export default function Auth({ initialMode = 'signup' }) {
             </button>
             <p className="auth-email-divider">or continue with email</p>
             <form onSubmit={handleSubmit}>
-              {signingUp && (
-                <>
-                  <label>
-                    Your name
-                    <input value={displayName} onChange={event => setDisplayName(event.target.value)}
-                      autoComplete="name" placeholder="What should we call you?" required />
-                  </label>
-                  <label>
-                    Username
-                    <input value={username} onChange={event => setUsername(event.target.value.toLowerCase())}
-                      autoComplete="username" autoCapitalize="none" placeholder="Choose a username"
-                      minLength={3} maxLength={20}
-                      pattern="[a-z0-9_]+" aria-describedby="signup-username-hint" required />
-                    <span id="signup-username-hint" aria-live="polite"
-                      className={usernameCheck.hintClass}>
-                      {usernameCheck.hint}
-                    </span>
-                  </label>
-                </>
-              )}
               <label>
                 Email
                 <input type="email" value={email} onChange={event => setEmail(event.target.value)}
                   autoComplete="email" placeholder="you@example.com" required
-                  aria-describedby={signingUp ? 'signup-email-hint' : undefined} />
-                {signingUp && (
-                  <span id="signup-email-hint" aria-live="polite"
-                    className={email && !validEmail ? 'auth-error' : 'auth-field-hint'}>
-                    {email && !validEmail ? 'Enter a complete email address.' : 'We’ll email you a confirmation link.'}
-                  </span>
+                  aria-describedby={signingUp && !!email && !validEmail ? 'signup-email-hint' : undefined} />
+                {signingUp && email && !validEmail && (
+                  <span id="signup-email-hint" aria-live="polite" className="auth-error">Enter a complete email address.</span>
                 )}
               </label>
               <label>

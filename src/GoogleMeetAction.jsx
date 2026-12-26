@@ -88,6 +88,7 @@ export default function GoogleMeetAction({ title, start, end, timezone, googleUr
             {eventUrl ? 'Open event in Google Calendar' : 'Open in Google Calendar'}
           </a>
         )}
+        {link && <button type="button" className="cancel-button" onClick={copyLink}>Copy Meet link</button>}
       </div>
       {clientId && !link && !attempt?.failed && (
         <p id="meet-privacy-disclosure" className="section-subtitle legal-context">
@@ -99,7 +100,7 @@ export default function GoogleMeetAction({ title, start, end, timezone, googleUr
       {identityError && (
         <>
           <p className="profile-error" role="alert">{identityError}</p>
-          <button type="button" className="see-all" onClick={() => {
+          <button type="button" className="cancel-button meeting-retry" onClick={() => {
             setIdentityError('')
             setLoadAttempt(previous => previous + 1)
           }}>Retry loading Google Meet</button>
@@ -114,7 +115,6 @@ export default function GoogleMeetAction({ title, start, end, timezone, googleUr
           <label className="meeting-field meeting-link">Google Meet link
             <input type="url" readOnly value={link} onFocus={event => event.currentTarget.select()} />
           </label>
-          <button type="button" className="cancel-button" onClick={copyLink}>Copy Meet link</button>
           {copyStatus?.link === link && (
             <p role="status" className="section-subtitle">
               {copyStatus.copied ? 'Meet link copied.' : 'Select the link above to copy it manually.'}

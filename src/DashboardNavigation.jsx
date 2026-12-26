@@ -31,9 +31,11 @@ export default function DashboardNavigation({
     }
 
     document.addEventListener('pointerdown', dismissOutside)
+    document.addEventListener('focusin', dismissOutside)
     document.addEventListener('keydown', dismissWithEscape)
     return () => {
       document.removeEventListener('pointerdown', dismissOutside)
+      document.removeEventListener('focusin', dismissOutside)
       document.removeEventListener('keydown', dismissWithEscape)
     }
   }, [accountOpen])
@@ -76,16 +78,18 @@ export default function DashboardNavigation({
   return (
     <>
       <header className="dashboard-chrome">
-        <button type="button" className="dashboard-icon dashboard-hamburger dashboard-desktop-toggle"
-          aria-expanded={!collapsed} aria-controls="dashboard-desktop-nav"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={onToggleSidebar}>
-          <span aria-hidden="true" />
-        </button>
-        <button type="button" className="dashboard-icon dashboard-hamburger dashboard-mobile-toggle"
-          aria-label="Open navigation" aria-expanded={drawerOpen} aria-controls="dashboard-drawer" onClick={openDrawer}>
-          <span aria-hidden="true" />
-        </button>
-        <button type="button" className="dashboard-brand dashboard-header-brand" onClick={() => navigate('home')}>farlings</button>
+        <div className="dashboard-nav-leading">
+          <button type="button" className="dashboard-icon dashboard-hamburger dashboard-mobile-toggle"
+            aria-label="Open navigation" aria-expanded={drawerOpen} aria-controls="dashboard-drawer" onClick={openDrawer}>
+            <span aria-hidden="true" />
+          </button>
+          <button type="button" className="dashboard-brand dashboard-header-brand" onClick={() => navigate('home')}>farlings</button>
+          <button type="button" className="dashboard-icon dashboard-hamburger dashboard-desktop-toggle"
+            aria-expanded={!collapsed} aria-controls="dashboard-desktop-nav"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={onToggleSidebar}>
+            <span aria-hidden="true" />
+          </button>
+        </div>
         <div ref={account} className="dashboard-account">
           <span className="dashboard-header-date">{dateLabel}</span>
           <button ref={avatar} type="button" className="profile" aria-label="Account options"

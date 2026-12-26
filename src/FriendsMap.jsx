@@ -5,7 +5,7 @@ export default function FriendsMap({ markers, onHome, onFriends }) {
 
   return (
     <section className="friends-map-page" aria-labelledby="friends-map-heading">
-      <button type="button" className="friends-map-back" onClick={onHome}>← Back to Home</button>
+      <button type="button" className="cancel-button friends-map-back" onClick={onHome}>← Back to Home</button>
       <header className="friends-map-heading">
         <div>
           <h1 id="friends-map-heading">Your friends on the map</h1>

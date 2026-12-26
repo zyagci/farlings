@@ -79,7 +79,7 @@ function SamplePlanner({ now }) {
       <div className="meeting-time">
         <input type="range" aria-label="Compare a time in Istanbul" aria-valuetext={`${local.clock} in Istanbul`}
           value={index} min={0} max={slots.length - 1} onChange={event => setSlot(Number(event.target.value))} />
-        <div className="meeting-time-markers" aria-hidden="true"><span>Midnight</span><span style={{ left: '50%' }}>Noon</span><span>Midnight</span></div>
+        <div className="meeting-time-markers" aria-hidden="true"><span>Midnight</span><span style={{ left: '50%' }}>Noon</span><span>23:45</span></div>
       </div>
       {meetAvailable && (
         <div className="landing-demo-actions">
@@ -135,48 +135,28 @@ function SampleDates({ now }) {
   )
 }
 
-const sampleGroups = [
-  { name: 'School friends', description: 'The ones who knew me first.', members: [sampleFriends[1], sampleFriends[2]] },
-  { name: 'Across the world', description: 'A few time zones apart.', members: [sampleFriends[0], sampleFriends[2], sampleFriends[3]] },
-]
-
-function SampleGroups({ darkMode }) {
-  const [selected, setSelected] = useState(sampleGroups[0].name)
-  const [favorites, setFavorites] = useState(() => new Set())
-  const group = sampleGroups.find(item => item.name === selected)
+function SampleGroup({ now }) {
+  const classmates = sampleFriends.slice(0, 3)
   return (
-    <div className="landing-groups" aria-label="Example groups">
-      <div className="landing-demo-heading"><h3>Your groups</h3></div>
-      <ul className="groups-list">
-        {sampleGroups.map(item => (
-          <li key={item.name}>
-            <button type="button" className="group-list-item" aria-pressed={item.name === selected}
-              onClick={() => setSelected(item.name)}>
-              <span className="group-list-main"><strong>{item.name}</strong><span>{item.description}</span></span>
-              <span className="group-member-count">{item.members.length} members</span>
-              <span className="group-arrow" aria-hidden="true">→</span>
-            </button>
-          </li>
-        ))}
+    <section className="landing-groups" aria-label="Example group">
+      <div className="landing-demo-heading">
+        <h3>School friends</h3>
+        <p>{classmates.length} members</p>
+      </div>
+      <ul>
+        {classmates.map(friend => {
+          const local = moment.tz(now, friend.timezone)
+          return (
+            <li key={friend.name}>
+              <span className="group-member-dot" style={{ backgroundColor: friend.darkColor }} />
+              <strong>{friend.name}</strong>
+              <span>{friend.city}</span>
+              <time dateTime={local.format()}>{local.format('HH:mm')}</time>
+            </li>
+          )
+        })}
       </ul>
-      <ul className="group-member-options" aria-label={`${group.name} members`}>
-        {group.members.map(friend => (
-          <li className="group-member-option" key={friend.name}>
-            <span className="group-member-dot" aria-hidden="true" style={{ background: darkMode ? friend.darkColor : friend.color }} />
-            <span>{friend.name}</span>
-            <small>{friend.city}</small>
-            <button type="button" className="favorite-button" aria-pressed={favorites.has(friend.name)}
-              aria-label={`${favorites.has(friend.name) ? 'Remove favorite' : 'Favorite'} ${friend.name} in this example`}
-              onClick={() => setFavorites(current => {
-                const next = new Set(current)
-                if (next.has(friend.name)) next.delete(friend.name)
-                else next.add(friend.name)
-                return next
-              })}>{favorites.has(friend.name) ? '♥' : '♡'}</button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    </section>
   )
 }
 
@@ -193,7 +173,7 @@ function Feature({ id, heading, subtitle, description, reverse = false, children
   )
 }
 
-export default function LandingPage({ darkMode, onToggleTheme }) {
+export default function LandingPage() {
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
@@ -202,70 +182,67 @@ export default function LandingPage({ darkMode, onToggleTheme }) {
   }, [])
 
   return (
-    <div className="landing-page dashboard-shell">
-      <header className="landing-header">
-        <div className="landing-container landing-nav">
-          <a href="/" className="landing-brand">farlings</a>
-          <nav className="landing-nav-actions" aria-label="Main">
-            <button type="button" className="theme-toggle" onClick={onToggleTheme} aria-label="Dark mode" aria-pressed={darkMode}>
-              <span className="theme-swatch theme-swatch-light" aria-hidden="true" />
-              <span className="theme-swatch theme-swatch-dark" aria-hidden="true" />
-            </button>
-            <a href="/login" className="landing-login">Log in</a>
-            <a href="/signup" className="cancel-button landing-signup">Sign up</a>
-          </nav>
-        </div>
-      </header>
-      <main className="landing-container">
-        <section className="landing-hero" aria-labelledby="landing-title">
-          <div className="landing-hero-copy">
-            <h1 id="landing-title">far is just{' '}<em>where they happen to be.</em></h1>
-            <p>Some friends are a five-minute walk away. Others are a nine-hour time difference, two flights and a very optimistic “see you soon.”</p>
-            <p>Farlings is for the latter.</p>
+    <div className="landing-theme" data-theme="dark">
+      <div className="landing-page dashboard-shell">
+        <header className="landing-header">
+          <div className="landing-container landing-nav">
+            <a href="/" className="landing-brand">farlings</a>
+            <nav className="landing-nav-actions" aria-label="Main">
+              <a href="/login" className="cancel-button landing-signup">Log in</a>
+            </nav>
+          </div>
+        </header>
+        <main className="landing-container">
+          <section className="landing-hero" aria-labelledby="landing-title">
+            <div className="landing-hero-copy">
+              <h1 id="landing-title">far is just{' '}<em>where they happen to be.</em></h1>
+              <p>Some friends are a five-minute walk away. Others are a nine-hour time difference, two flights and a very optimistic “see you soon.”</p>
+              <p>Farlings is for the latter.</p>
+              <a className="add-button" href="/signup">start here</a>
+            </div>
+            <div className="landing-dashboard" aria-label="Example farlings dashboard">
+              <div className="landing-demo-heading"><h2>Your people</h2><p>Example dashboard</p></div>
+              <SampleClocks friends={sampleFriends.slice(0, 2)} now={now} darkMode />
+            </div>
+          </section>
+
+          <section className="landing-dictionary" aria-labelledby="landing-definition">
+            <h2 id="landing-definition">farling</h2>
+            <p className="landing-part-of-speech"><em>noun · plural: farlings</em></p>
+            <p>Someone who lives far away but remains part of your everyday life.</p>
+            <p><em>Everyone has a farling somewhere.</em></p>
+          </section>
+
+          <div className="landing-features">
+            <Feature id="landing-timezones" heading="Is it too late to text them?"
+              description="See everyone's local time in one place. No more opening the world clock or doing questionable timezone maths.">
+              <SampleClocks friends={sampleFriends.slice(2)} now={now} darkMode />
+            </Feature>
+            <Feature id="landing-meetings" heading="“Let's call at eight.”" subtitle="Eight where, exactly?" reverse
+              description="Find a time that works for everyone, compare local times and arrange your next catch-up.">
+              <SamplePlanner now={now} />
+            </Feature>
+            <Feature id="landing-dates" heading="Things worth counting down to."
+              description="Birthdays, reunions, visits and the next time you'll finally be in the same place.">
+              <SampleDates now={now} />
+            </Feature>
+            <Feature id="landing-groups" heading="All your little worlds." reverse
+              description="School friends, university friends, family and the people you somehow met halfway across the world. Give each circle its own space.">
+              <SampleGroup now={now} />
+            </Feature>
+          </div>
+
+          <section className="landing-closing" aria-labelledby="landing-closing-title">
+            <h2 id="landing-closing-title">A little less far.</h2>
+            <p><em>Made for my friends, and now yours too.</em></p>
             <a className="add-button" href="/signup">start here</a>
-          </div>
-          <div className="landing-dashboard" aria-label="Example farlings dashboard">
-            <div className="landing-demo-heading"><h2>Your people</h2><p>Example dashboard</p></div>
-            <SampleClocks friends={sampleFriends.slice(0, 2)} now={now} darkMode={darkMode} />
-          </div>
-        </section>
-
-        <section className="landing-dictionary" aria-labelledby="landing-definition">
-          <h2 id="landing-definition">farling</h2>
-          <p className="landing-part-of-speech"><em>noun · plural: farlings</em></p>
-          <p>Someone who lives far away but remains part of your everyday life.</p>
-          <p><em>Everyone has a farling somewhere.</em></p>
-        </section>
-
-        <div className="landing-features">
-          <Feature id="landing-timezones" heading="Is it too late to text them?"
-            description="See everyone's local time in one place. No more opening the world clock or doing questionable timezone maths.">
-            <SampleClocks friends={sampleFriends.slice(2)} now={now} darkMode={darkMode} />
-          </Feature>
-          <Feature id="landing-meetings" heading="“Let's call at eight.”" subtitle="Eight where, exactly?" reverse
-            description="Find a time that works for everyone, compare local times and arrange your next catch-up.">
-            <SamplePlanner now={now} />
-          </Feature>
-          <Feature id="landing-dates" heading="Things worth counting down to."
-            description="Birthdays, reunions, visits and the next time you'll finally be in the same place.">
-            <SampleDates now={now} />
-          </Feature>
-          <Feature id="landing-groups" heading="All your little worlds." reverse
-            description="School friends, university friends, family and the people you somehow met halfway across the world. Give each circle its own space.">
-            <SampleGroups darkMode={darkMode} />
-          </Feature>
-        </div>
-
-        <section className="landing-closing" aria-labelledby="landing-closing-title">
-          <h2 id="landing-closing-title">A little less far.</h2>
-          <p><em>Made for my friends, and now yours too.</em></p>
-          <a className="add-button" href="/signup">start here</a>
-        </section>
-      </main>
-      <footer className="landing-container landing-footer">
-        <a href="/" className="landing-brand">farlings</a>
-        <LegalLinks />
-      </footer>
+          </section>
+        </main>
+        <footer className="landing-container landing-footer">
+          <a href="/" className="landing-brand">farlings</a>
+          <LegalLinks />
+        </footer>
+      </div>
     </div>
   )
 }
