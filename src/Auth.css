@@ -277,3 +277,10 @@
     margin-bottom: 20px;
   }
 }
+
+.auth-resend {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  line-height: 1.45;
+}

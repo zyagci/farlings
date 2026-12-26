@@ -46,6 +46,7 @@ test('auth keeps a route home and defers profile fields until confirmation', asy
     assert.match(page, /Continue with Google/)
     assert.doesNotMatch(page, /Choose a username/)
     if (initialMode === 'signup') assert.match(page, /Send confirmation email/)
+    else assert.match(page, /Resend verification email/)
   }
   const user = { user_metadata: {} }
   assert.match(await render('LocationSetup', { user }), /data-theme="dark"/)

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import LegalLinks from './LegalLinks'
 import { supabase } from './supabaseClient'
 import { deviceTimezone } from './accountTimezone'
+import { resendSignupEmail } from './profileSetup'
 import { authRedirectUrl } from './signupFields'
 import './Auth.css'
 
@@ -13,15 +14,43 @@ export default function Auth({ initialMode = 'signup' }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [confirmationEmail, setConfirmationEmail] = useState('')
+  const [resending, setResending] = useState(false)
+  const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(false)
 
   const signingUp = mode === 'signup'
   const validEmail = emailPattern.test(email.trim())
   const canSignUp = validEmail && password.length >= 6
 
+  async function resendVerification() {
+    if (loading) return
+    setError('')
+    setNotice('')
+    const address = confirmationEmail || email.trim()
+    if (!emailPattern.test(address)) {
+      setError('Enter your email address above to request a new verification link.')
+      return
+    }
+    setLoading(true)
+    setResending(true)
+    try {
+      const { error } = await resendSignupEmail(supabase, address, authRedirectUrl())
+      if (error) throw error
+      setNotice('If this address still needs verification, check your inbox and spam folder for a new link.')
+    } catch (failure) {
+      setError(failure.status === 429 || failure.code === 'over_email_send_rate_limit'
+        ? 'Please wait before requesting another email. Check your inbox for an earlier link.'
+        : 'Could not resend the verification email. Please try again.')
+    } finally {
+      setLoading(false)
+      setResending(false)
+    }
+  }
+
   async function signInWithGoogle() {
     if (loading) return
     setError('')
+    setNotice('')
     setLoading(true)
     try {
       const { error } = await supabase.auth.signInWithOAuth({
@@ -39,6 +68,7 @@ export default function Auth({ initialMode = 'signup' }) {
     event.preventDefault()
     if (loading || (signingUp && !canSignUp)) return
     setError('')
+    setNotice('')
     setLoading(true)
 
     try {
@@ -65,7 +95,9 @@ export default function Auth({ initialMode = 'signup' }) {
         if (error) throw error
       }
     } catch (err) {
-      if (err.code === 'over_email_send_rate_limit') {
+      if (err.code === 'email_not_confirmed') {
+        setError('Verify your email before logging in. You can request a new link below.')
+      } else if (err.code === 'over_email_send_rate_limit') {
         setError('The email sending limit has been reached. Check your inbox for an earlier confirmation link or try again later.')
       } else {
         setError(err.message)
@@ -74,6 +106,16 @@ export default function Auth({ initialMode = 'signup' }) {
       setLoading(false)
     }
   }
+
+  const resendControl = (
+    <div className="auth-resend">
+      <button type="button" className="cancel-button" disabled={loading} onClick={resendVerification}>
+        {resending ? 'Sending…' : 'Resend verification email'}
+      </button>
+      {notice && <p role="status" className="auth-message">{notice}</p>}
+      {confirmationEmail && error && <p role="alert" className="auth-error">{error}</p>}
+    </div>
+  )
 
   return (
     <div className="auth-page" data-theme="dark">
@@ -91,9 +133,15 @@ export default function Auth({ initialMode = 'signup' }) {
               If registration is available for <strong>{confirmationEmail}</strong>, you’ll receive a confirmation link.
               Open it to continue setting up your account.
             </p>
+            {resendControl}
             <p className="auth-switch">
               Already verified?
-              <button type="button" onClick={() => { setConfirmationEmail(''); setMode('login') }}>Log in</button>
+              <button type="button" disabled={loading} onClick={() => {
+                setConfirmationEmail('')
+                setNotice('')
+                setError('')
+                setMode('login')
+              }}>Log in</button>
             </p>
           </>
         ) : (
@@ -107,7 +155,11 @@ export default function Auth({ initialMode = 'signup' }) {
             <form onSubmit={handleSubmit}>
               <label>
                 Email
-                <input type="email" value={email} onChange={event => setEmail(event.target.value)}
+                <input type="email" value={email} disabled={resending} onChange={event => {
+                    setEmail(event.target.value)
+                    setNotice('')
+                    setError('')
+                  }}
                   autoComplete="email" placeholder="you@example.com" required
                   aria-describedby={signingUp && !!email && !validEmail ? 'signup-email-hint' : undefined} />
                 {signingUp && email && !validEmail && (
@@ -122,12 +174,14 @@ export default function Auth({ initialMode = 'signup' }) {
               </label>
               {error && <p className="auth-error" role="alert">{error}</p>}
               <button type="submit" disabled={loading || (signingUp && !canSignUp)}>
-                {loading ? 'Please wait…' : signingUp ? 'Send confirmation email' : 'Log in'}
+                {loading && !resending ? 'Please wait…' : signingUp ? 'Send confirmation email' : 'Log in'}
               </button>
             </form>
+            {!signingUp && resendControl}
             <p className="auth-switch">
               {signingUp ? 'Already have an account?' : 'Don’t have an account?'}
               <button type="button" disabled={loading} onClick={() => {
+                setNotice('')
                 setMode(signingUp ? 'login' : 'signup')
                 setError('')
               }}>{signingUp ? 'Log in' : 'Sign up'}</button>
