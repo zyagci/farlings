@@ -72,6 +72,16 @@
   font-size: 15px;
 }
 
+.auth-card .auth-timezone-sharing {
+  flex-direction: row;
+  align-items: center;
+}
+
+.auth-timezone-sharing input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+
 .auth-card form > button {
   padding: 14px;
   border: none;

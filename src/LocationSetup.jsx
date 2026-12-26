@@ -6,6 +6,7 @@ import './Auth.css'
 export default function LocationSetup({ user, onDone, editing }) {
   const [city, setCity] = useState(user.user_metadata?.account_city || '')
   const [selected, setSelected] = useState(null)
+  const [shareTimezone, setShareTimezone] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const query = city.trim()
@@ -31,6 +32,12 @@ export default function LocationSetup({ user, onDone, editing }) {
         data.account_city = location.city
         data.account_country = location.country
         data.timezone = location.timezone
+      }
+      if (!editing) {
+        const { error } = await supabase.rpc('set_my_shared_timezone', {
+          p_timezone: shareTimezone ? location?.timezone ?? null : null,
+        })
+        if (error) throw error
       }
       if (editing && location) {
         const { data: sharing, error: sharingError } = await supabase.from('profile_shared_timezones')
@@ -82,6 +89,13 @@ export default function LocationSetup({ user, onDone, editing }) {
             <p className="auth-field-hint">No matching city. Try another spelling or continue later.</p>
           )}
           {selected && <p className="auth-message">{selected.country} · {selected.timezone.replaceAll('_', ' ')}</p>}
+          {!editing && (
+            <label className="auth-timezone-sharing">
+              <input type="checkbox" checked={shareTimezone} disabled={busy}
+                onChange={event => setShareTimezone(event.target.checked)} />
+              Share my time zone with accepted friends
+            </label>
+          )}
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button type="submit" disabled={busy || !selected}>{busy ? 'Saving…' : 'Save and continue'}</button>
         </form>

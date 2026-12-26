@@ -1188,6 +1188,15 @@ const displayedFriends = friends
     return <div className="auth-page">Loading farlings...</div>
   }
 
+  const accountName = userProfile?.display_name?.trim()
+    || user.user_metadata?.display_name?.trim()
+    || user.user_metadata?.full_name?.trim()
+    || user.user_metadata?.name?.trim()
+    || ''
+  const accountInitial = accountName
+    ? Array.from(accountName)[0].toLocaleUpperCase()
+    : '?'
+
   const signOutControls = (
     <>
       <button type="button" onClick={handleSignOut} disabled={signingOut || profileSaving || friendBusy}>
@@ -1328,7 +1337,7 @@ const displayedFriends = friends
             aria-expanded={profileMenuOpen}
             aria-controls="profile-options"
           >
-            Z
+            {accountInitial}
           </button>
           <div id="profile-options" className="profile-menu-options" hidden={!profileMenuOpen}>
             <button
