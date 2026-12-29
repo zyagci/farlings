@@ -46,7 +46,14 @@ export default function GroupSharing({ userId, groupId, inviteToken, onDismissIn
       }
     }
     load()
-    return () => { active = false }
+    function refresh() { if (!document.hidden) load() }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [groupId, version])
 
   async function run(action) {

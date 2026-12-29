@@ -26,6 +26,16 @@ import FriendsMap from './FriendsMap'
 import { friendMapMarkers } from './friendMapMarkers'
 import TimezoneSharing from './TimezoneSharing'
 
+function ConnectionIndicator() {
+  return (
+    <span className="friend-connection" title="Connected on farlings" aria-label="Connected on farlings" role="img" tabIndex={0}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+      </svg>
+    </span>
+  )
+}
+
 const initialFriends = [
   {
     id: 1,
@@ -571,6 +581,8 @@ const [selectedGroupId, setSelectedGroupId] = useState(() => {
   const [isGroupModalOpen, setIsGroupModalOpen] = useState(false)
   const [editingGroup, setEditingGroup] = useState(null)
   const [newGroupId, setNewGroupId] = useState(null)
+  const deleteGroupDialog = useRef(null)
+  const [deleteGroupError, setDeleteGroupError] = useState('')
   const [groupError, setGroupError] = useState('')
   const [groupForm, setGroupForm] = useState(emptyGroupForm)
 
@@ -1231,9 +1243,15 @@ function getUpcomingDates() {
     }
   }
 
-  async function deleteGroup(group) {
-    if (friendBusy || !window.confirm(`Permanently delete the group "${group.name}"?`)) return
+  function openDeleteGroupDialog() {
+    if (friendBusy) return
+    setDeleteGroupError('')
+    deleteGroupDialog.current.showModal()
+  }
 
+  async function deleteGroup(group) {
+    if (friendBusy) return
+    setDeleteGroupError('')
     setFriendBusy(true)
     try {
       if (typeof group.id === 'string') {
@@ -1241,9 +1259,10 @@ function getUpcomingDates() {
           .eq('owner_id', userId).eq('id', group.id).select('id').single()
         if (error) throw error
       }
+      deleteGroupDialog.current.close()
       applyGroupChange(group.id, null)
     } catch {
-      window.alert('Could not confirm group removal. Refresh to check before retrying.')
+      setDeleteGroupError('Could not confirm group removal. Refresh to check before retrying.')
     } finally {
       setFriendBusy(false)
     }
@@ -1362,7 +1381,7 @@ const displayedFriends = friends
 
   return (
     <div className={`app dashboard-shell ${sidebarCollapsed ? 'dashboard-rail' : ''}`}>
-      <DashboardNavigation page={activePage} onNavigate={page => navigate[page]()}
+      <DashboardNavigation userId={userId} onFriendInvites={() => { openAddModal(); setShowFriendRequests(true) }} page={activePage} onNavigate={page => navigate[page]()}
         collapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed(current => !current)}
         name={accountName} username={userProfile?.username} initial={accountInitial} dateLabel={headerDate}
         darkMode={darkMode} onToggleDarkMode={toggleDarkMode} onSignOut={handleSignOut}
@@ -1557,7 +1576,7 @@ const displayedFriends = friends
           >
             <div className="friend-card-top">
               <div>
-                <h3>{friend.name}</h3>
+                <h3>{friend.name} {linkedFriendIds.has(friend.id) && <ConnectionIndicator />}</h3>
                 <p>{[friend.city, friend.country].filter(Boolean).join(', ')}</p>
               </div>
               <div className="friend-card-actions">
@@ -1644,12 +1663,44 @@ const displayedFriends = friends
 
                   <button
                     className="profile-remove-button"
-                    onClick={() => deleteGroup(selectedGroup)}
+                    disabled={friendBusy}
+                    onClick={openDeleteGroupDialog}
                   >
                     Delete group
                   </button>
                 </div>
               </div>
+
+              <dialog
+                ref={deleteGroupDialog}
+                className="friend-modal remove-friend-dialog"
+                aria-labelledby="delete-group-title"
+                aria-describedby="delete-group-description"
+                onCancel={event => {
+                  if (friendBusy) event.preventDefault()
+                }}
+              >
+                <div className="modal-heading">
+                  <div>
+                    <h2 id="delete-group-title">Delete {selectedGroup.name}?</h2>
+                    <p id="delete-group-description">
+                      This permanently deletes the group for everyone. Invitations and invite links will stop working.
+                      Your friends will stay on your Friends list.
+                    </p>
+                  </div>
+                </div>
+                {deleteGroupError && <p className="profile-error" role="alert">{deleteGroupError}</p>}
+                <div className="modal-actions">
+                  <button type="button" className="cancel-button" disabled={friendBusy}
+                    onClick={() => deleteGroupDialog.current.close()}>
+                    Keep group
+                  </button>
+                  <button type="button" className="save-button remove-friend-confirm" disabled={friendBusy}
+                    onClick={() => deleteGroup(selectedGroup)}>
+                    {friendBusy ? 'Deleting…' : 'Delete group'}
+                  </button>
+                </div>
+              </dialog>
 
               {typeof selectedGroup.id === 'string' && (
                 <GroupSharing key={selectedGroup.id} groupId={selectedGroup.id} />
@@ -1699,7 +1750,7 @@ const displayedFriends = friends
                     >
                       <div className="friend-card-top">
                         <div>
-                          <h3>{friend.name}</h3>
+                          <h3>{friend.name} {linkedFriendIds.has(friend.id) && <ConnectionIndicator />}</h3>
                           <p>{[friend.city, friend.country].filter(Boolean).join(', ')}</p>
                         </div>
                       <div className="friend-card-actions">
@@ -1824,7 +1875,7 @@ const displayedFriends = friends
                   {[selectedFriend.city, selectedFriend.country].filter(Boolean).join(', ')}
                 </span>
 
-                <h1>{selectedFriend.name}</h1>
+                <h1>{selectedFriend.name} {linkedFriendIds.has(selectedFriend.id) && <ConnectionIndicator />}</h1>
 
                <p>
                 {getTimezoneAbbr(selectedFriend.timezone)}
@@ -2063,7 +2114,7 @@ const displayedFriends = friends
         >
           <div className="friend-card-top">
             <div>
-              <h3>{friend.name}</h3>
+              <h3>{friend.name} {linkedFriendIds.has(friend.id) && <ConnectionIndicator />}</h3>
               <p>{[friend.city, friend.country].filter(Boolean).join(', ')}</p>
             </div>
 
@@ -2476,7 +2527,7 @@ const displayedFriends = friends
                           style={{ backgroundColor: displayFriendColor(friend.color) }}
                         />
 
-                        <span>{friend.name}</span>
+                        <span>{friend.name} {linkedFriendIds.has(friend.id) && <ConnectionIndicator />}</span>
                         <small>{friend.city}</small>
                       </label>
                     ))}
@@ -2484,6 +2535,7 @@ const displayedFriends = friends
                 )}
               </div>
 
+              <p className="section-subtitle">Connected friends you add will receive a group invitation. They can choose whether to join.</p>
               {groupError && <p className="form-error" role="alert">{groupError}</p>}
               <div className="modal-actions">
                 <button

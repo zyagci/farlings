@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import InviteNotifications from './InviteNotifications'
+
 const pages = [
   ['home', 'Home'],
   ['friends', 'Friends'],
@@ -8,7 +10,7 @@ const pages = [
 ]
 
 export default function DashboardNavigation({
-  page, onNavigate, collapsed, onToggleSidebar, name, username, initial, dateLabel,
+  userId, onFriendInvites, page, onNavigate, collapsed, onToggleSidebar, name, username, initial, dateLabel,
   darkMode, onToggleDarkMode, onSignOut, signingOut, signOutDisabled,
 }) {
   const [accountOpen, setAccountOpen] = useState(false)
@@ -91,7 +93,7 @@ export default function DashboardNavigation({
           </button>
         </div>
         <div ref={account} className="dashboard-account">
-          <span className="dashboard-header-date">{dateLabel}</span>
+          <InviteNotifications userId={userId} onFriends={() => { setAccountOpen(false); onFriendInvites() }} onGroups={() => navigate('groups')} />
           <button ref={avatar} type="button" className="profile" aria-label="Account options"
             aria-expanded={accountOpen} aria-controls="dashboard-account-options"
             onClick={() => setAccountOpen(open => !open)}>{initial}</button>

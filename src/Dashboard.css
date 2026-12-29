@@ -123,9 +123,15 @@
   position: relative;
 }
 
-.dashboard-account .profile {
-  width: 40px;
-  height: 40px;
+.dashboard-account .profile,
+.dashboard-account .invite-bell {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
 }
 
 .dashboard-account-options {
@@ -807,7 +813,7 @@
 .dashboard-account {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 
 .dashboard-header-date {
@@ -1347,4 +1353,18 @@ html:has(.app.dashboard-shell) {
   .dashboard-shell .dashboard-sidebar {
     overflow-y: auto;
   }
+}
+
+.invite-notifications { position: relative; }
+.invite-bell { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; color: var(--text, #49382F); background: transparent; cursor: pointer; }
+.invite-bell:hover { background: var(--surface, #FFFDF9); }
+.invite-dot { position: absolute; top: 6px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #C34848; }
+.invite-notification-panel { position: absolute; right: 0; top: 48px; width: min(330px, calc(100vw - 90px)); max-height: 65dvh; overflow-y: auto; padding: 18px; border: 1px solid var(--border, #E8DED3); border-radius: 16px; background: var(--surface, #FFFDF9); color: var(--text, #49382F); box-shadow: 0 12px 35px #0002; z-index: 50; }
+.invite-notification-panel h3 { margin: 0 0 12px; }
+.invite-notification-panel > button { display: grid; gap: 5px; width: 100%; padding: 12px 0; text-align: left; font: inherit; color: inherit; background: transparent; border: 0; border-top: 1px solid var(--border, #E8DED3); cursor: pointer; }
+.invite-notification-panel span, .invite-notification-panel p { font-size: 13px; }
+
+.dashboard-account .profile {
+  background: radial-gradient(circle closest-side, var(--accent-surface, #F2DFD1) 85%, transparent 87%);
+  font-size: 14px;
 }

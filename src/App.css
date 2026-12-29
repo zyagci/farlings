@@ -2330,3 +2330,18 @@ button {
     gap: 10px;
   }
 }
+
+.friend-connection {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  margin-left: 4px;
+  color: var(--text-muted, #8B7D73);
+}
+.friend-connection:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.friend-connection svg { flex-shrink: 0; overflow: visible; }
