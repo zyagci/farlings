@@ -979,6 +979,7 @@ function getUpcomingDates() {
       await deleteFriend(supabase, userId, friendToRemove.id)
       removeFriendDialog.current.close()
       applyFriendChange(friendToRemove.id, null)
+      openFriends()
     } catch {
       setRemoveFriendError('Could not confirm removal. Refresh to check before trying again.')
       keepFriendButton.current.focus()
