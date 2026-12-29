@@ -107,7 +107,7 @@ export default function Auth({ initialMode = 'signup' }) {
 
   const resendControl = (
     <div className="auth-resend">
-      <button type="button" className="cancel-button" disabled={loading} onClick={resendVerification}>
+      <button type="button" className="save-button" disabled={loading} onClick={resendVerification}>
         {resending ? 'Sending…' : 'Resend verification email'}
       </button>
       {notice && <p role="status" className="auth-message">{notice}</p>}
