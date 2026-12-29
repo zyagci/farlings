@@ -947,6 +947,7 @@ function getUpcomingDates() {
     if (editingFriend?.isYou) {
       // The self clock has no friends row.
       updateFriend(editingFriend.id, cleanedForm)
+      if (activePage === 'friends') openFriends()
       closeModal()
       return
     }
@@ -955,6 +956,7 @@ function getUpcomingDates() {
     try {
       const saved = await saveFriend(supabase, userId, editingFriend, cleanedForm)
       applyFriendChange(editingFriend?.id, saved)
+      if (editingFriend && activePage === 'friends') openFriends()
       closeModal()
     } catch {
       setFormError('Could not confirm the save. Refresh to check before retrying.')
@@ -1273,7 +1275,6 @@ function getUpcomingDates() {
     setSelectedGroupId(null)
   }
   function openFriendProfile(friendId) {
-    setActivePage('home')
     setSelectedGroupId(null)
     setSelectedFriendId(friendId)
   }
@@ -1482,7 +1483,7 @@ const displayedFriends = friends
   </section>
 ) : activePage === 'map' ? (
   <FriendsMap markers={mapMarkers} onHome={openHome} onFriends={openFriends} />
-) : activePage === 'friends' ? (
+) : activePage === 'friends' && !selectedFriend ? (
 
   <section className="friends-page">
     <div className="friends-page-heading">
