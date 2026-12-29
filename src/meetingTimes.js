@@ -37,6 +37,17 @@ export function calendarTimestamp(timestamp) {
   return moment.utc(timestamp).format('YYYYMMDD[T]HHmmss[Z]')
 }
 
+export function googleCalendarUrl({ title, start, end, timezone, details }) {
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: title,
+    dates: `${calendarTimestamp(start)}/${calendarTimestamp(end)}`,
+    ctz: timezone,
+    details,
+  })
+  return `https://calendar.google.com/calendar/render?${params}`
+}
+
 function escapeCalendarText(value) {
   return value.replaceAll('\\', '\\\\').replace(/\r\n|\r|\n/g, '\\n')
     .replaceAll(',', '\\,').replaceAll(';', '\\;')

@@ -11,7 +11,6 @@ const sampleFriends = [
   { name: 'Ren', city: 'Tokyo', timezone: 'Asia/Tokyo', color: '#82977C', darkColor: '#B3DC91' },
 ]
 const ownZone = sampleFriends[0].timezone
-const meetAvailable = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim())
 
 function clockDifference(minutes) {
   if (!minutes) return 'Same local time'
@@ -81,12 +80,6 @@ function SamplePlanner({ now }) {
           value={index} min={0} max={slots.length - 1} onChange={event => setSlot(Number(event.target.value))} />
         <div className="meeting-time-markers" aria-hidden="true"><span>Midnight</span><span style={{ left: '50%' }}>Noon</span><span>23:45</span></div>
       </div>
-      {meetAvailable && (
-        <div className="landing-demo-actions">
-          <button type="button" className="add-button" disabled>Create Google Meet</button>
-          <span>Available in the app</span>
-        </div>
-      )}
     </div>
   )
 }

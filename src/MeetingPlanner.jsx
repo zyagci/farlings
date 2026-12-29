@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import moment from 'moment-timezone'
-import GoogleMeetAction from './GoogleMeetAction'
-import { calendarTimestamp, dayIndicator, localMeetingTime, matchingSlot, meetingSlots } from './meetingTimes'
+import { googleCalendarUrl, meetingCalendarFile, dayIndicator, localMeetingTime, matchingSlot, meetingSlots } from './meetingTimes'
 import './meeting-planner.css'
+
+function downloadCalendar(event) {
+  const file = meetingCalendarFile({ ...event, id: crypto.randomUUID(), createdAt: Date.now() })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([file], { type: 'text/calendar;charset=utf-8' }))
+  link.download = 'farlings.ics'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
 
 function formatSchedule(time, timezone, timeFormat) {
   return moment.tz(time, timezone).format(timeFormat === '12' ? 'ddd, MMM D · h:mm A [UTC]Z' : 'ddd, MMM D · HH:mm [UTC]Z')
@@ -90,7 +98,6 @@ export default function MeetingPlanner({ friends, groups, ownTimezone, timeForma
   const [search, setSearch] = useState('')
   const [title, setTitle] = useState('')
   const [duration, setDuration] = useState(30)
-  const [meetBusy, setMeetBusy] = useState(false)
   const callDialog = useRef(null)
   const peopleMenu = useRef(null)
 
@@ -141,7 +148,7 @@ export default function MeetingPlanner({ friends, groups, ownTimezone, timeForma
   let emptyMessage = 'Your friends’ clocks will appear here.'
   if (!friends.length) emptyMessage = 'Add a friend to compare local times.'
   else if (group) emptyMessage = 'This group has no other members.'
-  let googleUrl = ''
+  let event = null
 
   if (hasMeeting) {
     const summary = [
@@ -152,14 +159,7 @@ export default function MeetingPlanner({ friends, groups, ownTimezone, timeForma
           : `${name}: Time zone not shared`
       ),
     ].join('\n')
-    const params = new URLSearchParams({
-      action: 'TEMPLATE',
-      text: eventTitle,
-      dates: `${calendarTimestamp(start)}/${calendarTimestamp(end)}`,
-      ctz: ownTimezone,
-      details: summary,
-    })
-    googleUrl = `https://calendar.google.com/calendar/render?${params}`
+    event = { title: eventTitle, start, end, timezone: ownTimezone, details: summary }
   }
 
   return (
@@ -282,11 +282,8 @@ export default function MeetingPlanner({ friends, groups, ownTimezone, timeForma
       </div>
 
       <dialog ref={callDialog} className="friend-modal meeting-dialog" aria-labelledby="dashboard-call-heading"
-        onCancel={event => {
-          if (meetBusy) event.preventDefault()
-        }}
         onClick={event => {
-          if (meetBusy || event.target !== event.currentTarget) return
+          if (event.target !== event.currentTarget) return
           const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect()
           if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
             callDialog.current.close()
@@ -297,7 +294,7 @@ export default function MeetingPlanner({ friends, groups, ownTimezone, timeForma
             <h2 id="dashboard-call-heading">Plan a call</h2>
             {hostTime && <p>{formatSchedule(start, ownTimezone, timeFormat)}</p>}
           </div>
-          <button type="button" className="modal-close" aria-label="Close call planner" disabled={meetBusy}
+          <button type="button" className="modal-close" aria-label="Close call planner"
             onClick={() => callDialog.current.close()}>×</button>
         </div>
 
@@ -306,11 +303,11 @@ export default function MeetingPlanner({ friends, groups, ownTimezone, timeForma
         </p>
         <div className="meeting-call-fields">
           <label className="meeting-field">Event title
-            <input type="text" value={title} maxLength={100} placeholder="Time together" disabled={meetBusy}
+            <input type="text" value={title} maxLength={100} placeholder="Time together"
               onChange={event => setTitle(event.target.value)} />
           </label>
           <label className="meeting-field">Duration
-            <select value={duration} disabled={meetBusy} onChange={event => setDuration(Number(event.target.value))}>
+            <select value={duration} onChange={event => setDuration(Number(event.target.value))}>
               {[15, 30, 45, 60, 90, 120].map(minutes => <option key={minutes} value={minutes}>{minutes} min</option>)}
             </select>
           </label>
@@ -318,8 +315,15 @@ export default function MeetingPlanner({ friends, groups, ownTimezone, timeForma
 
         {hasMeeting && (
           <div className="meeting-export">
-            <GoogleMeetAction title={eventTitle} start={start} end={end} timezone={ownTimezone}
-              googleUrl={googleUrl} onBusyChange={setMeetBusy} />
+            <div className="meeting-export-actions">
+              <a className="cancel-button" href={googleCalendarUrl(event)} target="_blank" rel="noopener noreferrer">
+                Add to Google Calendar
+              </a>
+              <button type="button" className="cancel-button" onClick={() => downloadCalendar(event)}>
+                Download calendar file
+              </button>
+            </div>
+            <p className="section-subtitle">You can add Google Meet in Calendar before saving.</p>
           </div>
         )}
       </dialog>

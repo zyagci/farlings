@@ -56,6 +56,14 @@ const brightFriendColors = {
   '#D49B78': '#FFB991', // Peach
   '#8E9DBB': '#A6B2FF', // Periwinkle
   '#A68C78': '#D0B8AD', // Taupe
+  '#B95762': '#FF7581', // Cranberry
+  '#CA8032': '#FFAA42', // Amber
+  '#729343': '#A8D958', // Fern
+  '#39856C': '#4CD89B', // Jade
+  '#3888A0': '#4CC5ED', // Lagoon
+  '#546EAE': '#799AFF', // Denim
+  '#7960A6': '#AB89FF', // Violet
+  '#AD548D': '#F079C1', // Orchid
 }
 
 const friendColors = Object.keys(brightFriendColors)

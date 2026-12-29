@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="How farlings handles account data, friend sharing, browser storage, and Google Calendar access." />
+    <meta name="description" content="How farlings handles account data, friend sharing, browser storage, and Google Calendar links." />
     <title>Privacy Policy · farlings</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -47,11 +47,10 @@
 
       <section id="google-data">
         <h2>Google Sign-In, Calendar, and Meet</h2>
-        <p><strong>Google Sign-In.</strong> If you sign in with Google, Google provides Supabase with information to identify your account, including a Google account identifier, email address, and basic profile details. farlings uses that information to sign you in and may use your Google profile name to prefill your display name. Calendar authorization is separate from Google Sign-In.</p>
-        <p><strong>Create Google Meet.</strong> If you choose this action, farlings requests access to events on calendars you own. It uses that access to create an event on the authorized account’s primary calendar with your selected title, start time, end time, and time zone, and request a Meet conference. It reads the event it created to check conference status and display the event and video links. Google may return the event ID and organizer’s email; farlings uses them to check the same event and help you reconnect to the same Google account. The app does not list your existing calendar events, add guests, or send invitation emails.</p>
-        <p>The Calendar access token is used in browser memory for the request. farlings does not save it in browser storage or Supabase. Event and conference details returned by Google are held in the planner’s temporary browser state; farlings does not save those details in Supabase. The calendar event and conference are stored by Google. If you copy a Meet link, you decide who receives it.</p>
-        <p><strong>Open in Google Calendar.</strong> If you choose the option to open a prefilled event, farlings sends the event title, time range, time zone, and a summary that can include selected friends’ names and corresponding times to Google Calendar. You can review and edit the event there before saving it.</p>
-        <p>farlings uses Google user data to provide the sign-in and calendar features described here. It does not sell Google user data or use it for advertising. farlings’ use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
+        <p><strong>Google Sign-In.</strong> If you sign in with Google, Google provides Supabase with information to identify your account, including a Google account identifier, email address, and basic profile details. farlings uses that information to sign you in and may use your Google profile name to prefill your display name.</p>
+        <p><strong>Add to Google Calendar.</strong> Clicking this button opens Google Calendar in a new tab. The link sends Google the event title, start and end times, time zone, duration, and a summary with selected friends’ names and local times where available. These details go to Google when you open the link, even if you don’t save the event. You can edit the event, add Google Meet, invite guests, and save it there.</p>
+        <p>farlings does not request calendar access, read your events, or send invitations. Downloading a calendar file creates it in your browser without sending the meeting details to Google.</p>
+        <p>farlings uses Google user data to provide Google Sign-In. It does not sell Google user data or use it for advertising. farlings’ use of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
       </section>
 
       <section>

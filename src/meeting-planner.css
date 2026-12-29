@@ -350,24 +350,20 @@
   grid-auto-rows: 1fr;
 }
 
-.meeting-google {
-  display: grid;
-  justify-items: start;
-  gap: 7px;
-}
-
-.meeting-dialog .meeting-google a.cancel-button {
+.meeting-dialog .meeting-export a.cancel-button {
   border-color: var(--accent-border, #DFB89F);
   background: var(--accent-surface, #F4E2D5);
 }
 
-.meeting-dialog .meeting-google a.cancel-button:hover {
+.meeting-dialog .meeting-export a.cancel-button:hover {
   background: var(--accent-surface-hover, #EFD7C6);
 }
 
-.meeting-google a {
+.meeting-export a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   text-decoration: none;
 }
 
@@ -432,18 +428,6 @@
   }
 }
 
-.meeting-google,
-.meeting-link {
-  width: 100%;
-  min-width: 0;
-}
-
-.meeting-google button:disabled,
-.meeting-dialog .modal-close:disabled {
-  opacity: .55;
-  cursor: default;
-}
-
 .dashboard-shell .meeting-toggle-all {
   width: 100%;
   margin-top: 8px;
@@ -480,19 +464,11 @@
   font-size: 14px;
 }
 
-.meeting-google .meeting-export-actions {
+.meeting-export-actions {
   display: grid;
   width: 100%;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
-}
-
-.meeting-google .meeting-export-actions > :only-child {
-  grid-column: 1 / -1;
-}
-
-.meeting-google .meeting-retry {
-  width: 100%;
 }
 
 @media (max-width: 760px) {
@@ -510,7 +486,7 @@
 
 @media (max-width: 430px) {
   .meeting-call-fields,
-  .meeting-google .meeting-export-actions {
+  .meeting-export-actions {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { matchingSlot, localMeetingTime, meetingCalendarFile, meetingFriendTimezone, meetingSlots } from '../src/meetingTimes.js'
+import { googleCalendarUrl, matchingSlot, localMeetingTime, meetingCalendarFile, meetingFriendTimezone, meetingSlots } from '../src/meetingTimes.js'
 
 test('linked friends use only the current shared time zone', () => {
   const friend = { id: 'linked', timezone: 'Europe/Istanbul' }
@@ -54,5 +54,23 @@ test('both occurrences of a repeated local time stay selectable', () => {
   for (const instant of ['2025-11-02T05:30Z', '2025-11-02T06:30Z']) {
     const time = Date.parse(instant)
     assert.equal(slots[matchingSlot(slots, zone, time)], time)
+  }
+})
+
+test('Calendar drafts preserve elapsed duration across DST and date boundaries', () => {
+  for (const [timezone, date, slot, dates] of [
+    ['America/New_York', '2026-03-08', 6, '20260308T063000Z/20260308T073000Z'],
+    ['America/New_York', '2026-11-01', 6, '20261101T053000Z/20261101T063000Z'],
+    ['America/New_York', '2026-11-01', 10, '20261101T063000Z/20261101T073000Z'],
+    ['Asia/Kathmandu', '2026-12-30', 0, '20261229T181500Z/20261229T191500Z'],
+  ]) {
+    const start = meetingSlots(date, timezone)[slot]
+    const title = 'Catch up & plan + ☕'
+    const details = '60 minutes\nYou & friends'
+    const url = new URL(googleCalendarUrl({ title, start, end: start + 3600000, timezone, details }))
+    assert.equal(url.origin + url.pathname, 'https://calendar.google.com/calendar/render')
+    assert.deepEqual(Object.fromEntries(url.searchParams), {
+      action: 'TEMPLATE', text: title, dates, ctz: timezone, details,
+    })
   }
 })

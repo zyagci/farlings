@@ -127,8 +127,7 @@
   font-size: 19px;
 }
 
-.landing-demo-heading p,
-.landing-demo-actions span {
+.landing-demo-heading p {
   color: var(--landing-muted);
   font-size: 12px;
 }
@@ -248,13 +247,6 @@
 
 .landing-planner .meeting-clock-self {
   padding-left: 0;
-}
-
-.landing-demo-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
 }
 
 .landing-page .landing-dates .dashboard-calendar-row {
