@@ -112,8 +112,6 @@ export default function DashboardNavigation({
                 <span className="theme-swatch theme-swatch-dark" aria-hidden="true" />
               </button>
             </div>
-            <a className="dashboard-menu-action" href="https://buymeacoffee.com/zyagci" target="_blank" rel="noopener noreferrer"
-              onClick={() => setAccountOpen(false)}>Buy me a coffee</a>
             <div className="dashboard-sign-out">
               <button type="button" className="dashboard-menu-action" disabled={signOutDisabled}
                 onClick={onSignOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
