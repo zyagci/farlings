@@ -80,6 +80,14 @@ const brightFriendColors = {
 
 const friendColors = Object.keys(brightFriendColors)
 
+const emptyDateForm = {
+  title: '',
+  date: '',
+  time: '00:00',
+  recurring: true,
+  isBirthday: false,
+}
+
 const emptyForm = {
   name: '',
   city: '',
@@ -531,13 +539,7 @@ function Account({ user, onEditLocation, darkMode, toggleDarkMode }) {
   }, [loaded, storedFriends, groups, draftKey])
 
 
-  const [dateForm, setDateForm] = useState({
-  title: '',
-  date: '',
-  time: '00:00',
-  recurring: true,
-  isBirthday: false,
-})
+  const [dateForm, setDateForm] = useState(emptyDateForm)
 
   const [groupInviteToken, setGroupInviteToken] = useState(() => {
     const token = new URLSearchParams(window.location.search).get('groupInvite') || ''
@@ -647,6 +649,64 @@ const [selectedGroupId, setSelectedGroupId] = useState(() => {
   const selectedGroup = groups.find(
     group => group.id === selectedGroupId
   )
+
+  const unsavedDialog = useRef(null)
+  const pendingAction = useRef(null)
+  const profileDirty = activePage === 'settings' && userProfile &&
+    (profileName !== userProfile.display_name || profileUsername !== userProfile.username)
+  const friendDirty = isModalOpen && Object.keys(emptyForm).some(key =>
+    form[key] !== (editingFriend || emptyForm)[key])
+  const originalGroup = editingGroup || emptyGroupForm
+  const groupDirty = isGroupModalOpen && (
+    groupForm.name !== originalGroup.name ||
+    groupForm.description !== (originalGroup.description || '') ||
+    snapshot(groupForm.memberIds) !== snapshot(originalGroup.memberIds || [])
+  )
+  const savedNote = useMemo(() => {
+    if (!loaded || typeof selectedFriendId !== 'string') return ''
+    return JSON.parse(loaded.baseline).friends.find(friend => friend.id === selectedFriendId)?.notes || ''
+  }, [loaded, selectedFriendId])
+  const noteDirty = typeof selectedFriend?.id === 'string' && (selectedFriend.notes || '') !== savedNote
+  const dateDirty = selectedFriend && Object.keys(emptyDateForm).some(key => dateForm[key] !== emptyDateForm[key])
+  const unsaved = Boolean(profileDirty || friendDirty || groupDirty || noteDirty || dateDirty)
+
+  useEffect(() => {
+    if (!unsaved) return
+    function warn(event) {
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
+
+  function checkChanges(action) {
+    if (!unsaved) return action()
+    if (profileSaving || friendBusy) return
+    pendingAction.current = action
+    unsavedDialog.current.showModal()
+  }
+
+  function keepEditing() {
+    unsavedDialog.current.close()
+    const reminder = document.querySelector('.dashboard-shell .save-reminder')
+    reminder?.scrollIntoView({ block: 'center' })
+    reminder?.parentElement.querySelector('button.save-button, button.profile-edit-button, .profile-save button')?.focus({ preventScroll: true })
+  }
+
+  function discardChanges() {
+    const action = pendingAction.current
+    unsavedDialog.current.close()
+    if (profileDirty) {
+      setProfileName(userProfile.display_name)
+      setProfileUsername(userProfile.username)
+      setProfileError('')
+    }
+    if (noteDirty) updateFriend(selectedFriend.id, { notes: savedNote })
+    if (dateDirty) setDateForm(emptyDateForm)
+    if (friendDirty) setForm(emptyForm)
+    action?.()
+  }
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -1145,13 +1205,7 @@ function getUpcomingDates() {
       }
 
       updateFriend(friendId, { dates: [...(selectedFriend.dates || []), newDate] })
-      setDateForm(current => current === dateForm ? {
-        title: '',
-        date: '',
-        time: '00:00',
-        recurring: true,
-        isBirthday: false,
-      } : current)
+      setDateForm(current => current === dateForm ? emptyDateForm : current)
     } catch {
       window.alert('Could not confirm the date was added. Refresh to check before retrying.')
     } finally {
@@ -1441,10 +1495,19 @@ const displayedFriends = friends
 
   return (
     <div className={`app dashboard-shell ${sidebarCollapsed ? 'dashboard-rail' : ''}`}>
-      <DashboardNavigation userId={userId} onFriendInvites={() => { openAddModal(); setShowFriendRequests(true) }} page={activePage} onNavigate={page => navigate[page]()}
+      <dialog ref={unsavedDialog} className="friend-modal remove-friend-dialog" aria-labelledby="unsaved-heading"
+        onClose={() => { pendingAction.current = null }}>
+        <h2 id="unsaved-heading">You have unsaved changes</h2>
+        <p>Keep editing to save your changes, or discard them to continue.</p>
+        <div className="modal-actions">
+          <button className="save-button" onClick={keepEditing}>Keep editing</button>
+          <button className="cancel-button" onClick={discardChanges}>Discard changes</button>
+        </div>
+      </dialog>
+      <DashboardNavigation userId={userId} onFriendInvites={() => checkChanges(() => { openAddModal(); setShowFriendRequests(true) })} page={activePage} onNavigate={page => checkChanges(navigate[page])}
         collapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed(current => !current)}
         name={accountName} username={userProfile?.username} initial={accountInitial} dateLabel={headerDate}
-        darkMode={darkMode} onToggleDarkMode={toggleDarkMode} onSignOut={handleSignOut}
+        darkMode={darkMode} onToggleDarkMode={toggleDarkMode} onSignOut={() => checkChanges(handleSignOut)}
         signingOut={signingOut} signOutDisabled={signingOut || profileSaving || friendBusy} />
 
       <main className={`main-content dashboard-content ${dashboardHome ? 'dashboard-home-main' : ''}`}>
@@ -1494,6 +1557,14 @@ const displayedFriends = friends
           placeholder="Your username"
         />
       </div>
+      <div className="profile-save">
+        {profileDirty && <span className="save-reminder" role="status">Unsaved changes</span>}
+        <button onClick={handleProfileSave} disabled={profileSaving || signingOut}>
+          {profileSaving ? 'Saving...' : 'Save changes'}
+        </button>
+        {profileError && <p className="profile-error">{profileError}</p>}
+        {!profileDirty && profileMessage && <p className="profile-message">{profileMessage}</p>}
+      </div>
     </div>
 
     <div className="settings-section">
@@ -1509,7 +1580,7 @@ const displayedFriends = friends
         </div>
         <div className="settings-controls">
           <button type="button" className="profile-edit-button" disabled={signingOut || friendBusy || profileSaving}
-            onClick={onEditLocation}>
+            onClick={() => checkChanges(onEditLocation)}>
             {user.user_metadata?.account_city ? 'Change city' : 'Set city'}
           </button>
         </div>
@@ -1552,13 +1623,6 @@ const displayedFriends = friends
       </div>
     </div>
 
-    <div className="profile-save">
-      <button onClick={handleProfileSave} disabled={profileSaving || signingOut}>
-        {profileSaving ? 'Saving...' : 'Save changes'}
-      </button>
-      {profileError && <p className="profile-error">{profileError}</p>}
-      {profileMessage && <p className="profile-message">{profileMessage}</p>}
-    </div>
     <LegalLinks />
   </section>
 ) : activePage === 'map' && !selectedFriend ? (
@@ -1929,7 +1993,7 @@ const displayedFriends = friends
           <section className="friend-profile">
             <button
               className="back-button"
-              onClick={() => setSelectedFriendId(null)}
+              onClick={() => checkChanges(() => setSelectedFriendId(null))}
             >
               ← Back to {activePage === 'groups' ? 'group' : 'your people'}
             </button>
@@ -1964,7 +2028,7 @@ const displayedFriends = friends
               <button
                 className="profile-edit-button"
                 disabled={friendBusy}
-                onClick={() => openEditModal(selectedFriend)}
+                onClick={() => checkChanges(() => openEditModal(selectedFriend))}
               >
                 Edit details
               </button>
@@ -1973,7 +2037,7 @@ const displayedFriends = friends
                 <button
                   className="profile-remove-button"
                   disabled={friendBusy}
-                  onClick={() => openRemoveFriendDialog(selectedFriend)}
+                  onClick={() => checkChanges(() => openRemoveFriendDialog(selectedFriend))}
                 >
                   Remove friend
                 </button>
@@ -1995,13 +2059,12 @@ const displayedFriends = friends
                   }
                   placeholder="Write something you want to remember..."
                 />
+                {noteDirty && <p className="save-reminder" role="status">Unsaved note</p>}
                 {typeof selectedFriend.id === 'string' && (
                   <button
                     type="button"
                     className="profile-edit-button"
-                    disabled={friendBusy || (selectedFriend.notes || '') === (
-                      JSON.parse(loaded.baseline).friends.find(friend => friend.id === selectedFriend.id)?.notes || ''
-                    )}
+                    disabled={friendBusy || !noteDirty}
                     onClick={() => savePrivateNote(selectedFriend)}
                   >
                     Save note
@@ -2077,8 +2140,9 @@ const displayedFriends = friends
               Is this a birthday?
             </label>
 
+                  {dateDirty && <p className="save-reminder" role="status">Unsaved date</p>}
                   <button type="submit" className="save-button" disabled={friendBusy}>
-                    + Add date
+                    {dateDirty ? 'Save date' : '+ Add date'}
                   </button>
                 </form>
 
@@ -2389,7 +2453,7 @@ const displayedFriends = friends
         <div
           className="modal-backdrop"
           onMouseDown={event => {
-            if (!friendBusy && event.target === event.currentTarget) closeModal()
+            if (!friendBusy && event.target === event.currentTarget) checkChanges(closeModal)
           }}
         >
           <div className="friend-modal" inert={friendBusy}>
@@ -2407,7 +2471,7 @@ const displayedFriends = friends
 
               <button
                 className="modal-close"
-                onClick={closeModal}
+                onClick={() => checkChanges(closeModal)}
                 aria-label="Close"
               >
                 ×
@@ -2419,7 +2483,7 @@ const displayedFriends = friends
                 <button type="button" aria-pressed={!showFriendRequests} onClick={() => setShowFriendRequests(false)}>
                   Add manually
                 </button>
-                <button type="button" aria-pressed={showFriendRequests} onClick={() => setShowFriendRequests(true)}>
+                <button type="button" aria-pressed={showFriendRequests} onClick={() => checkChanges(() => setShowFriendRequests(true))}>
                   Friend requests
                 </button>
               </div>
@@ -2525,11 +2589,13 @@ const displayedFriends = friends
                 <p className="form-error">{formError}</p>
               )}
 
-              <div className="modal-actions">
+              <div className="modal-save-area">
+                {friendDirty && <span className="save-reminder" role="status">Unsaved changes</span>}
+                <div className="modal-actions">
                 <button
                   type="button"
                   className="cancel-button"
-                  onClick={closeModal}
+                  onClick={() => checkChanges(closeModal)}
                 >
                   Cancel
                 </button>
@@ -2537,6 +2603,7 @@ const displayedFriends = friends
                 <button type="submit" className="save-button">
                   {friendBusy ? 'Saving…' : editingFriend ? 'Save changes' : 'Add friend'}
                 </button>
+                </div>
               </div>
             </form>
             )}
@@ -2551,7 +2618,7 @@ const displayedFriends = friends
           className="modal-backdrop"
           onMouseDown={event => {
             if (!friendBusy && event.target === event.currentTarget) {
-              closeGroupModal()
+              checkChanges(closeGroupModal)
             }
           }}
         >
@@ -2568,7 +2635,7 @@ const displayedFriends = friends
 
               <button
                 className="modal-close"
-                onClick={closeGroupModal}
+                onClick={() => checkChanges(closeGroupModal)}
                 aria-label="Close"
               >
                 ×
@@ -2639,11 +2706,13 @@ const displayedFriends = friends
 
               <p className="section-subtitle">Connected friends you add will receive a group invitation. They can choose whether to join.</p>
               {groupError && <p className="form-error" role="alert">{groupError}</p>}
-              <div className="modal-actions">
+              <div className="modal-save-area">
+                {groupDirty && <span className="save-reminder" role="status">Unsaved changes</span>}
+                <div className="modal-actions">
                 <button
                   type="button"
                   className="cancel-button"
-                  onClick={closeGroupModal}
+                  onClick={() => checkChanges(closeGroupModal)}
                 >
                   Cancel
                 </button>
@@ -2651,6 +2720,7 @@ const displayedFriends = friends
                 <button type="submit" className="save-button">
                   {friendBusy ? 'Saving…' : editingGroup ? 'Save changes' : 'Create group'}
                 </button>
+                </div>
               </div>
             </form>
           </div>

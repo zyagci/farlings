@@ -512,8 +512,8 @@ button {
 
 .form-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
 }
 
 .field-hint {
@@ -2381,8 +2381,38 @@ button {
 
 .settings-controls.group-privacy {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: 1fr;
   gap: 12px;
-  justify-items: start;
+  justify-items: stretch;
   overflow-wrap: anywhere;
 }
+
+.group-privacy > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.group-privacy .settings-checkbox {
+  flex: 1;
+  min-height: 48px;
+}
 .shared-detail .friend-card-bottom { flex-wrap: wrap; }
+
+.dashboard-shell .save-reminder {
+  color: var(--text, #49382F);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.modal-save-area {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface, #FFFDF9);
+  padding-block: 10px;
+  z-index: 1;
+}
+
+.modal-save-area .modal-actions {
+  margin-top: 8px;
+}
