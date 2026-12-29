@@ -33,3 +33,7 @@ In the Supabase database dashboard, open `connected_friend_details` to inspect a
 The friends map uses [public-domain Natural Earth coastlines](https://www.naturalearthdata.com/downloads/110m-physical-vectors/), rendered as a local map image.
 
 Apply `sql/connected-group-invitations.sql` before deploying automatic connected-friend group invitations. Newly added reciprocal, accepted connections receive an invitation in Groups and join only after accepting. Existing group selections are unchanged. Re-saving a group does not resend declined or pending invitations. Owners can use the existing username invitation form to invite someone again.
+
+Apply `sql/group-friend-invitation-status.sql` to show group invitation statuses. Connected friends appear as pending until they accept; declined invitations are hidden from the group member cards. Personal, manually added friends continue to appear without an invitation status.
+
+Apply `sql/shared-group-member-details.sql` for accepted shared group pages. Owners and joined members see the same group roster. New users who choose a city review three preselected group sharing options before finishing setup. They can finish without sharing or adjust each value later in Settings. Friend sharing is separate. Reapply this script if you installed the earlier version. Personal friend notes, custom names, colors, and non-account friends are private to the owner.

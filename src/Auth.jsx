@@ -137,7 +137,8 @@ export default function Auth({ initialMode = 'signup' }) {
           <>
             <h2>Verify your email</h2>
             <p className="auth-description">
-              If registration is available for <strong>{confirmationEmail}</strong>, you’ll receive a confirmation link.
+              If registration is available for <strong>{confirmationEmail}</strong>, you’ll receive a confirmation link
+              from <strong>supportfarlings@gmail.com</strong>. Check your spam folder if you don’t see it.
               Open it to continue setting up your account.
             </p>
             {resendControl}

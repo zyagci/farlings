@@ -99,7 +99,7 @@ export default function TimezoneSharing({ userId, busy }) {
       <div className="setting-item">
         <div>
           <h3>Time zone sharing</h3>
-          <p id="account-timezone-visibility">Only accepted friends can see your shared time zone.</p>
+          <p id="account-timezone-visibility">This setting shares your time zone with accepted friends. Group sharing is separate.</p>
         </div>
         <div className="settings-controls">
           <label className="settings-checkbox">

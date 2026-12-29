@@ -21,14 +21,16 @@ import LocationSetup from './LocationSetup'
 import { readAccountTimezone } from './accountTimezone'
 import FriendRequests from './FriendRequests'
 import GroupSharing from './GroupSharing'
+import SharedGroupPage from './SharedGroupPage'
+import GroupProfileSharing from './GroupProfileSharing'
 import CountrySharing from './CountrySharing'
 import FriendsMap from './FriendsMap'
 import { friendMapMarkers } from './friendMapMarkers'
 import TimezoneSharing from './TimezoneSharing'
 
-function ConnectionIndicator() {
+function ConnectionIndicator({ label = 'Connected on farlings' }) {
   return (
-    <span className="friend-connection" title="Connected on farlings" aria-label="Connected on farlings" role="img" tabIndex={0}>
+    <span className="friend-connection" title={label} aria-label={label} role="img">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <path d="M10 13a5 5 0 0 0 7 .5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
       </svg>
@@ -241,6 +243,14 @@ function Account({ user, onEditLocation, darkMode, toggleDarkMode }) {
   const [dataLoading, setDataLoading] = useState(true)
   const [dataError, setDataError] = useState('')
   const [storedFriends, setFriends] = useState(initialFriends)
+  const [sharedGroups, setSharedGroups] = useState([])
+  const [groupFilter, setGroupFilter] = useState('All')
+  const [sharingVersion, setSharingVersion] = useState(0)
+  const [sharingError, setSharingError] = useState(false)
+  const joinedInvite = useRef(null)
+  const [groupFriendStatuses, setGroupFriendStatuses] = useState({})
+  const [groupStatusError, setGroupStatusError] = useState('')
+  const [friendByAccount, setFriendByAccount] = useState({})
   const [linkedFriendIds, setLinkedFriendIds] = useState(() => new Set())
   const [sharedFriendDetails, setSharedFriendDetails] = useState({})
   const [friendDetailsVersion, setFriendDetailsVersion] = useState(0)
@@ -466,6 +476,7 @@ function Account({ user, onEditLocation, darkMode, toggleDarkMode }) {
         if (cancelled) return
         if (groupsError) throw groupsError
 
+        setFriendByAccount(Object.fromEntries(savedFriends.filter(f => f.friend_id).map(f => [f.friend_id, f.id])))
         setLinkedFriendIds(new Set(savedFriends.filter(friend => friend.friend_id).map(friend => friend.id)))
         const loadedGroups = savedGroups.map(group => ({
           id: group.id,
@@ -600,6 +611,38 @@ const [selectedGroupId, setSelectedGroupId] = useState(() => {
   const selectedFriend = friends.find(
     friend => friend.id === selectedFriendId
   )
+
+  useEffect(() => {
+    if (activePage !== 'groups') return
+    let active = true
+    async function refresh() {
+      if (document.hidden) return
+      const { data, error } = await supabase.rpc('my_shared_groups')
+      if (!active) return
+      setSharingError(Boolean(error))
+      if (error) return
+      setSharedGroups(data)
+      const invite = joinedInvite.current
+      if (invite) {
+        const matches = data.filter(g => !g.is_owner && g.owner_username === invite.owner_username && g.name === invite.group_name)
+        if (matches.length === 1) setSelectedGroupId(matches[0].id)
+        joinedInvite.current = null
+      }
+    }
+    refresh()
+    const timer = setInterval(refresh, 30000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      active = false
+      clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [activePage, sharingVersion, userId])
+
+  const sharedById = new Map(sharedGroups.map(group => [group.id, group]))
+  const sharedGroup = sharedById.get(selectedGroupId)
+  const visibleGroups = [...groups, ...sharedGroups.filter(group => !group.is_owner)]
+    .filter(group => groupFilter === 'All' || sharedById.has(group.id) === (groupFilter === 'Shared'))
 
   const selectedGroup = groups.find(
     group => group.id === selectedGroupId
@@ -899,6 +942,7 @@ function getUpcomingDates() {
   }
 
   function applyFriendChange(id, saved) {
+    if (!saved) setFriendByAccount(current => Object.fromEntries(Object.entries(current).filter(([, rowId]) => rowId !== id)))
     setFriends(current => changeFriends(current, id, saved))
     setGroups(current => changeMemberships(current, id, saved))
     if (id != null) {
@@ -959,7 +1003,7 @@ function getUpcomingDates() {
     if (editingFriend?.isYou) {
       // The self clock has no friends row.
       updateFriend(editingFriend.id, cleanedForm)
-      if (activePage === 'friends') openFriends()
+      setSelectedFriendId(null)
       closeModal()
       return
     }
@@ -968,7 +1012,7 @@ function getUpcomingDates() {
     try {
       const saved = await saveFriend(supabase, userId, editingFriend, cleanedForm)
       applyFriendChange(editingFriend?.id, saved)
-      if (editingFriend && activePage === 'friends') openFriends()
+      if (editingFriend) setSelectedFriendId(null)
       closeModal()
     } catch {
       setFormError('Could not confirm the save. Refresh to check before retrying.')
@@ -1235,6 +1279,7 @@ function getUpcomingDates() {
         ...saved,
         memberIds: includeSelf ? [...friendIds, selfId] : friendIds,
       })
+      setSharingVersion(v => v + 1)
       closeGroupModal()
     } catch {
       setGroupError('Could not confirm the group save. Your changes are still here.')
@@ -1260,6 +1305,7 @@ function getUpcomingDates() {
         if (error) throw error
       }
       deleteGroupDialog.current.close()
+      setSharedGroups(current => current.filter(item => item.id !== group.id))
       applyGroupChange(group.id, null)
     } catch {
       setDeleteGroupError('Could not confirm group removal. Refresh to check before retrying.')
@@ -1294,13 +1340,27 @@ function getUpcomingDates() {
     setSelectedGroupId(null)
   }
   function openFriendProfile(friendId) {
-    setSelectedGroupId(null)
     setSelectedFriendId(friendId)
   }
 
+  useEffect(() => {
+    if (!selectedGroup || typeof selectedGroupId !== 'string') return
+    let active = true
+    async function refresh() {
+      const { data, error } = await supabase.rpc('owned_group_friend_status', { p_group_id: selectedGroupId })
+      if (!active) return
+      setGroupStatusError(error ? 'Could not load invitation statuses. Try returning to this group.' : '')
+      if (!error) setGroupFriendStatuses(current => ({ ...current, [selectedGroupId]: Object.fromEntries((data || []).map(row => [row.friend_row_id, row.status])) }))
+    }
+    refresh()
+    window.addEventListener('focus', refresh)
+    const timer = window.setInterval(refresh, 30000)
+    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', refresh) }
+  }, [selectedGroupId, selectedGroup, sharingVersion])
+
   const groupMembers = selectedGroup
     ? friends.filter(friend =>
-        selectedGroup.memberIds.includes(friend.id)
+        selectedGroup.memberIds.includes(friend.id) && groupFriendStatuses[selectedGroup.id]?.[friend.id] !== 'declined'
       )
     : []
   const upcomingDates = getUpcomingDates()
@@ -1391,7 +1451,7 @@ const displayedFriends = friends
         <div className={dashboardHome ? 'dashboard-home' : 'dashboard-page'}>
         {signOutError && <p className="profile-error" role="alert">{signOutError}</p>}
 
-        {activePage === 'settings' ? (
+        {activePage === 'settings' && !selectedFriend ? (
   <section className="settings-page">
     <div className="settings-page-heading">
       <div>
@@ -1456,6 +1516,7 @@ const displayedFriends = friends
       </div>
 
       <TimezoneSharing userId={userId} busy={signingOut} />
+      <GroupProfileSharing key={userId} userId={userId} timezone={accountMapTimezone} country={accountMapCountry} city={accountMapCity} busy={signingOut} />
       <CountrySharing userId={userId} country={user.user_metadata?.account_country} busy={signingOut} />
 
       <div className="setting-item">
@@ -1500,7 +1561,7 @@ const displayedFriends = friends
     </div>
     <LegalLinks />
   </section>
-) : activePage === 'map' ? (
+) : activePage === 'map' && !selectedFriend ? (
   <FriendsMap markers={mapMarkers} onHome={openHome} onFriends={openFriends} />
 ) : activePage === 'friends' && !selectedFriend ? (
 
@@ -1610,7 +1671,7 @@ const displayedFriends = friends
       </div>
     )}
   </section>
-) : activePage === 'dates' ? (
+) : activePage === 'dates' && !selectedFriend ? (
 
 <section className="dates-page">
     <div className="dates-page-heading">
@@ -1634,8 +1695,27 @@ const displayedFriends = friends
 
     <UpcomingDateList dates={upcomingDates} onSelect={setSelectedDate} displayColor={displayFriendColor} showEmptyHint />
   </section>
-) : activePage === 'groups' ? (
-          selectedGroup ? (
+) : activePage === 'groups' && !selectedFriend ? (
+          sharedGroup ? (
+            <SharedGroupPage friendByAccount={friendByAccount} onOpenFriend={openFriendProfile}
+              key={sharedGroup.id} group={sharedGroup} userId={userId} timeFormat={timeFormat}
+              onBack={() => setSelectedGroupId(null)}
+              onLeave={() => {
+                setSharedGroups(current => current.filter(item => item.id !== sharedGroup.id))
+                setSelectedGroupId(null)
+              }}>
+              {selectedGroup && sharedGroup.is_owner && (
+                <details className="group-tools">
+                  <summary>Manage group</summary>
+                  <div className="group-heading-actions">
+                    <button className="profile-edit-button" onClick={() => openEditGroup(selectedGroup)}>Edit group</button>
+                    <button className="profile-remove-button" onClick={openDeleteGroupDialog}>Delete group</button>
+                  </div>
+                  <GroupSharing groupId={selectedGroup.id} onChanged={() => setSharingVersion(v => v + 1)} />
+                </details>
+              )}
+            </SharedGroupPage>
+          ) : selectedGroup ? (
             <section className="groups-page">
               <button
                 className="back-button"
@@ -1671,46 +1751,18 @@ const displayedFriends = friends
                 </div>
               </div>
 
-              <dialog
-                ref={deleteGroupDialog}
-                className="friend-modal remove-friend-dialog"
-                aria-labelledby="delete-group-title"
-                aria-describedby="delete-group-description"
-                onCancel={event => {
-                  if (friendBusy) event.preventDefault()
-                }}
-              >
-                <div className="modal-heading">
-                  <div>
-                    <h2 id="delete-group-title">Delete {selectedGroup.name}?</h2>
-                    <p id="delete-group-description">
-                      This permanently deletes the group for everyone. Invitations and invite links will stop working.
-                      Your friends will stay on your Friends list.
-                    </p>
-                  </div>
-                </div>
-                {deleteGroupError && <p className="profile-error" role="alert">{deleteGroupError}</p>}
-                <div className="modal-actions">
-                  <button type="button" className="cancel-button" disabled={friendBusy}
-                    onClick={() => deleteGroupDialog.current.close()}>
-                    Keep group
-                  </button>
-                  <button type="button" className="save-button remove-friend-confirm" disabled={friendBusy}
-                    onClick={() => deleteGroup(selectedGroup)}>
-                    {friendBusy ? 'Deleting…' : 'Delete group'}
-                  </button>
-                </div>
-              </dialog>
-
               {typeof selectedGroup.id === 'string' && (
-                <GroupSharing key={selectedGroup.id} groupId={selectedGroup.id} />
+                <details className="group-tools">
+                  <summary>Share group &amp; manage invitations</summary>
+                  <GroupSharing key={selectedGroup.id} groupId={selectedGroup.id} />
+                </details>
               )}
 
               <div className="group-members-heading">
                 <div>
                   <h2>Members</h2>
                   <p className="section-subtitle">
-                    {groupMembers.length} {groupMembers.length === 1 ? 'person' : 'people'} in this group.
+                    {groupMembers.length} {groupMembers.length === 1 ? 'person' : 'people'} · invitation status shown below.
                   </p>
                 </div>
 
@@ -1722,6 +1774,7 @@ const displayedFriends = friends
                 </button>
               </div>
 
+              {groupStatusError && <p className="profile-error" role="alert">{groupStatusError}</p>}
               {groupMembers.length === 0 ? (
                 <div className="groups-empty">
                   <p>No members yet.</p>
@@ -1735,14 +1788,12 @@ const displayedFriends = friends
                       key={friend.id}
                       style={{ '--friend-color': displayFriendColor(friend.color) }}
                       onClick={() => {
-                        setActivePage('home')
-                        setSelectedFriendId(friend.id)
+                        openFriendProfile(friend.id)
                       }}
                       onKeyDown={event => {
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault()
-                        setActivePage('home')
-                        setSelectedFriendId(friend.id)
+                        openFriendProfile(friend.id)
                       }
                     }}
                       role="button"
@@ -1751,6 +1802,9 @@ const displayedFriends = friends
                       <div className="friend-card-top">
                         <div>
                           <h3>{friend.name} {linkedFriendIds.has(friend.id) && <ConnectionIndicator />}</h3>
+                          {linkedFriendIds.has(friend.id) && <p className="group-invitation-status">{
+                            ({ accepted: 'Joined', pending: 'Invitation pending', not_invited: 'Not invited yet' })[groupFriendStatuses[selectedGroup.id]?.[friend.id]] || 'Checking invitation…'
+                          }</p>}
                           <p>{[friend.city, friend.country].filter(Boolean).join(', ')}</p>
                         </div>
                       <div className="friend-card-actions">
@@ -1803,9 +1857,22 @@ const displayedFriends = friends
                 </button>
               </div>
 
-              <GroupSharing userId={userId} inviteToken={groupInviteToken} onDismissInvite={clearGroupInvite} />
+              <GroupSharing inviteToken={groupInviteToken} onDismissInvite={clearGroupInvite}
+                onJoined={invite => {
+                  joinedInvite.current = invite
+                  setGroupFilter('All')
+                  setSharingVersion(v => v + 1)
+                }} />
+              {sharingError && <p role="alert">Couldn’t load shared groups. Refresh to try again.</p>}
+              <div className="group-filters" role="group" aria-label="Filter groups">
+                {['All', 'Shared', 'Manual'].map(filter => (
+                  <button key={filter} aria-pressed={groupFilter === filter} onClick={() => setGroupFilter(filter)}>{filter}</button>
+                ))}
+              </div>
 
-              {groups.length === 0 ? (
+              {visibleGroups.length === 0 && groupFilter !== 'All' ? (
+                <p className="section-subtitle">No {groupFilter.toLowerCase()} groups yet.</p>
+              ) : visibleGroups.length === 0 ? (
                 <div className="groups-empty">
                   <h2>No groups yet.</h2>
                   <p>
@@ -1820,8 +1887,9 @@ const displayedFriends = friends
                 </div>
               ) : (
                 <div className="groups-list">
-                  {groups.map(group => {
-                    const memberCount = friends.filter(friend =>
+                  {visibleGroups.map(group => {
+                    const shared = sharedById.get(group.id)
+                    const memberCount = shared ? shared.members.length + 1 : friends.filter(friend =>
                       group.memberIds.includes(friend.id)
                     ).length
 
@@ -1839,7 +1907,7 @@ const displayedFriends = friends
                         }}
                       >
                         <div className="group-list-main">
-                          <h2>{group.name}</h2>
+                          <h2>{group.name} {shared && <ConnectionIndicator label="Shared group" />}</h2>
                           <p>
                             {group.description || 'A group of your favourite people.'}
                           </p>
@@ -1863,7 +1931,7 @@ const displayedFriends = friends
               className="back-button"
               onClick={() => setSelectedFriendId(null)}
             >
-              ← Back to your people
+              ← Back to {activePage === 'groups' ? 'group' : 'your people'}
             </button>
 
             <div
@@ -2245,6 +2313,39 @@ const displayedFriends = friends
     </div>
   </div>
 )}
+      {selectedGroup && (
+              <dialog
+                ref={deleteGroupDialog}
+                className="friend-modal remove-friend-dialog"
+                aria-labelledby="delete-group-title"
+                aria-describedby="delete-group-description"
+                onCancel={event => {
+                  if (friendBusy) event.preventDefault()
+                }}
+              >
+                <div className="modal-heading">
+                  <div>
+                    <h2 id="delete-group-title">Delete {selectedGroup.name}?</h2>
+                    <p id="delete-group-description">
+                      This permanently deletes the group for everyone. Invitations and invite links will stop working.
+                      Your friends will stay on your Friends list.
+                    </p>
+                  </div>
+                </div>
+                {deleteGroupError && <p className="profile-error" role="alert">{deleteGroupError}</p>}
+                <div className="modal-actions">
+                  <button type="button" className="cancel-button" disabled={friendBusy}
+                    onClick={() => deleteGroupDialog.current.close()}>
+                    Keep group
+                  </button>
+                  <button type="button" className="save-button remove-friend-confirm" disabled={friendBusy}
+                    onClick={() => deleteGroup(selectedGroup)}>
+                    {friendBusy ? 'Deleting…' : 'Delete group'}
+                  </button>
+                </div>
+              </dialog>
+
+      )}
       <dialog
         ref={removeFriendDialog}
         className="friend-modal remove-friend-dialog"
@@ -2332,6 +2433,7 @@ const displayedFriends = friends
                 busy={friendBusy}
                 setBusy={setFriendBusy}
                 onAccept={row => {
+                  if (row.friend_id) setFriendByAccount(current => ({ ...current, [row.friend_id]: row.id }))
                   setLinkedFriendIds(current => new Set(current).add(row.id))
                   if (!friends.some(friend => friend.id === row.id)) {
                     applyFriendChange(null, mapFriend(row))

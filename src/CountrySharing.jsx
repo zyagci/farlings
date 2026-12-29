@@ -44,7 +44,7 @@ export default function CountrySharing({ userId, country, busy }) {
     <div className="setting-item">
       <div>
         <h3>Country sharing</h3>
-        <p>{country ? 'Only accepted friends can see your shared country.' : 'Set your city to choose a country to share.'}</p>
+        <p>{country ? 'This setting shares your country with accepted friends. Group sharing is separate.' : 'Set your city to choose a country to share.'}</p>
         {error && <p className="profile-error" role="alert">{error}</p>}
       </div>
       <div className="settings-controls">

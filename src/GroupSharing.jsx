@@ -7,7 +7,7 @@ async function callGroupFunction(name, args) {
   return data
 }
 
-export default function GroupSharing({ userId, groupId, inviteToken, onDismissInvite }) {
+export default function GroupSharing({ groupId, inviteToken, onDismissInvite, onJoined, onChanged }) {
   const [username, setUsername] = useState('')
   const [data, setData] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -36,7 +36,7 @@ export default function GroupSharing({ userId, groupId, inviteToken, onDismissIn
     async function load() {
       try {
         const [groups, invites, ownedInvites] = await Promise.all([
-          callGroupFunction('my_shared_groups'),
+          groupId ? callGroupFunction('my_shared_groups') : Promise.resolve([]),
           groupId ? Promise.resolve([]) : callGroupFunction('my_group_invitations'),
           groupId ? callGroupFunction('list_owned_group_invitations', { p_group_id: groupId }) : Promise.resolve(null),
         ])
@@ -47,10 +47,12 @@ export default function GroupSharing({ userId, groupId, inviteToken, onDismissIn
     }
     load()
     function refresh() { if (!document.hidden) load() }
+    const timer = window.setInterval(refresh, 30000)
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
     return () => {
       active = false
+      clearInterval(timer)
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }
@@ -84,6 +86,7 @@ export default function GroupSharing({ userId, groupId, inviteToken, onDismissIn
     run(async () => {
       await callGroupFunction('respond_to_group_invitation', { p_invitation_id: id, p_accept: accept })
       setData(current => ({ ...current, invites: current.invites.filter(invite => invite.id !== id) }))
+      if (accept) onJoined(data.invites.find(invite => invite.id === id))
       setMessage(accept ? 'You joined the group.' : 'Invitation declined.')
       setVersion(current => current + 1)
     })
@@ -130,18 +133,7 @@ export default function GroupSharing({ userId, groupId, inviteToken, onDismissIn
       await callGroupFunction('join_group_from_invite_link', { p_token: inviteToken })
       onDismissInvite()
       setMessage('You joined the group.')
-      setVersion(current => current + 1)
-    })
-  }
-
-  function leaveGroup(group) {
-    if (busy || !window.confirm(`Leave "${group.name}"?`)) return
-    run(async () => {
-      const { error } = await supabase.from('group_members').delete()
-        .eq('group_id', group.id).eq('member_user_id', userId).select('id').single()
-      if (error) throw error
-      setData(current => ({ ...current, groups: current.groups.filter(item => item.id !== group.id) }))
-      setMessage('You left the group.')
+      onJoined(invitePreview)
       setVersion(current => current + 1)
     })
   }
@@ -156,13 +148,13 @@ export default function GroupSharing({ userId, groupId, inviteToken, onDismissIn
           ? { ...group, members: group.members.filter(name => name !== member) }
           : group),
       }))
+      onChanged?.()
       setMessage('Member removed.')
       setVersion(current => current + 1)
     })
   }
 
   const members = data?.groups.find(group => group.id === groupId)?.members || []
-  const shared = data?.groups.filter(group => !group.is_owner) || []
   const incoming = data?.invites || []
   const pending = data?.ownedInvites?.pending || []
   const unusedLinks = data?.ownedInvites?.links || []
@@ -172,10 +164,11 @@ export default function GroupSharing({ userId, groupId, inviteToken, onDismissIn
     setVersion(current => current + 1)
   }
 
+  if (!groupId && !inviteToken && !incoming.length && !error && !message) return null
   return (
     <section className="group-sharing">
       <header className="group-sharing-header">
-        <h2>{groupId ? 'Share group' : 'Shared groups'}</h2>
+        <h2>{groupId ? 'Share group' : 'Invitations'}</h2>
         <button type="button" className="group-sharing-text-button" disabled={busy}
           onClick={refresh}>Refresh</button>
       </header>
@@ -266,7 +259,7 @@ export default function GroupSharing({ userId, groupId, inviteToken, onDismissIn
         <>
           {(inviteToken || incoming.length > 0) && (
             <div className="group-sharing-list incoming-invitations">
-              <h3>Invitations for you</h3>
+
               {inviteToken && (
                 <div className="group-sharing-row">
                   <div>
@@ -299,25 +292,6 @@ export default function GroupSharing({ userId, groupId, inviteToken, onDismissIn
                 </div>
               ))}
             </div>
-          )}
-          {shared.length > 0 && (
-            <div className="group-sharing-list">
-              {shared.map(group => (
-                <div className="group-sharing-row" key={group.id}>
-                  <div>
-                    <strong>{group.name}</strong>
-                    {group.description && <p>{group.description}</p>}
-                    <p>Owned by @{group.owner_username}</p>
-                    {group.members.length > 0 && <p>Members: {group.members.map(name => '@' + name).join(', ')}</p>}
-                  </div>
-                  <button type="button" className="group-sharing-text-button is-danger" disabled={busy}
-                    onClick={() => leaveGroup(group)}>Leave group</button>
-                </div>
-              ))}
-            </div>
-          )}
-          {!inviteToken && data && !incoming.length && !shared.length && (
-            <p className="group-sharing-meta">You haven’t joined any shared groups yet.</p>
           )}
         </>
       )}

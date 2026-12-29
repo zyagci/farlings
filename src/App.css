@@ -2345,3 +2345,44 @@ button {
 }
 
 .friend-connection svg { flex-shrink: 0; overflow: visible; }
+
+.group-filters {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 20px;
+  border-radius: 24px;
+  background: var(--surface, #FFFDF9);
+  border: 1px solid var(--border, #E8DED3);
+}
+.group-filters button {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 20px;
+  padding: 9px 16px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.group-filters button[aria-pressed="true"] {
+  background: var(--accent-surface, #F2DFD1);
+  font-weight: 600;
+}
+.group-tools { margin-bottom: 24px; }
+.group-tools summary { cursor: pointer; font-weight: 600; }
+.group-tools .group-heading-actions { margin: 16px 0; }
+.shared-detail .friend-card { cursor: default; min-height: 0; }
+.shared-detail .friend-card:hover { transform: none; }
+.groups-page .group-list-main, .shared-detail .groups-page-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-controls.group-privacy {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+.shared-detail .friend-card-bottom { flex-wrap: wrap; }
